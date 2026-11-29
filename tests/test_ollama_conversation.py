@@ -1,7 +1,7 @@
 import json
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import discord
 
@@ -108,6 +108,25 @@ class OllamaConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(_repeats_previous_answer("Moi!", history, "{}"))
         background = {"kanavaviestit": [{"kirjoittaja": "botti", "teksti": old}]}
         self.assertTrue(_repeats_previous_answer(old, [], json.dumps(background)))
+
+    async def test_image_description_is_accepted_with_plain_text_prompt(self):
+        from bot.ollama import _generate_on_host
+
+        description = 'Kuvassa lukee "Withers: Thou walkest alone."'
+        request = AsyncMock()
+        request.__aenter__.return_value.json.return_value = {
+            "message": {"content": description}, "done_reason": "stop",
+        }
+        session = Mock()
+        session.post.return_value = request
+        hosts = SimpleNamespace(model_kind=AsyncMock(return_value="vision"))
+        result = await _generate_on_host(
+            session, None, hosts, "http://localhost:11434", "Kuvaile kuvan näkyvä teksti.",
+            "Tuota kuvaus.", "base64-image", 1, ("gemma3:4b",), [], set(), frozenset(),
+        )
+
+        self.assertEqual(result, (description, "gemma3:4b", 1))
+        session.post.assert_called_once()
 
     def test_wrapped_duplicate_and_summary_echo(self):
         from bot.ollama import _repeats_previous_answer

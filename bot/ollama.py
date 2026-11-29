@@ -29,7 +29,12 @@ _INDEXED_IMAGE_MAX_SIDE = 1536
 
 def _repeats_previous_answer(answer: str, history: list[dict[str, str]], prompt: str) -> bool:
     normalized = " ".join(answer.casefold().split())
-    background = json.loads(prompt).get("kanavaviestit", [])
+    try:
+        context = json.loads(prompt)
+    except json.JSONDecodeError:
+        # Background image interpretation uses a plain-text prompt.
+        context = None
+    background = context.get("kanavaviestit", []) if isinstance(context, dict) else []
     previous = [
         item["content"] for item in history if item["role"] == "assistant"
     ] + [item["teksti"] for item in background if item["kirjoittaja"] == "botti"]
