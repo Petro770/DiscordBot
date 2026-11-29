@@ -1,6 +1,7 @@
 import asyncio
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -10,6 +11,25 @@ from core.attachment_index import AttachmentIndex
 
 
 class AttachmentHistoryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_completed_download_can_exceed_discord_metadata(self):
+        payload = b"actual attachment bytes"
+        attachment = SimpleNamespace(id=3, size=len(payload) - 1, url="https://example.invalid/file")
+
+        async def iter_chunked(_):
+            yield payload[:8]
+            yield payload[8:]
+
+        session = Mock()
+        request = session.get.return_value = AsyncMock()
+        response = request.__aenter__.return_value
+        response.raise_for_status = Mock()
+        response.content.iter_chunked = iter_chunked
+        worker = ChannelAttachments.__new__(ChannelAttachments)
+        with patch("bot.attachments.aiohttp.ClientSession") as factory:
+            factory.return_value.__aenter__.return_value = session
+            result = await worker._fingerprint(attachment)
+        self.assertEqual(result.sha256, sha256(payload).digest())
+
     async def test_automatic_batches_resume_from_saved_position(self):
         with tempfile.TemporaryDirectory() as folder:
             index = AttachmentIndex(Path(folder) / "history.sqlite3")

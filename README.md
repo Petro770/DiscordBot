@@ -382,7 +382,8 @@ indeksointi jatkuu tallennetusta kohdasta myös uudelleenkäynnistyksen jälkeen
 Kun historia on ajan tasalla, botti tarkistaa sen minuutin välein ja löytää
 myös käyttökatkon aikana lähetettyjä liitteitä. Taustatarkistus käsittelee
 vähintään minuutin ikäisiä viestejä. Botti tarvitsee kanavan katselu- ja
-viestihistorian lukuoikeuden.
+viestihistorian lukuoikeuden. Botti laskee tiivisteen onnistuneen latauksen
+tavuista ja kirjaa lokiin, jos Discordin ilmoittama koko poikkeaa ladatusta.
 
 - `/indeksoi` pyytää taustatarkistusta tai kertoo, että nykyistä kanavaa
   käsitellään parhaillaan. Komento vaatii **Manage Messages** -oikeuden ja

@@ -125,10 +125,11 @@ class ChannelAttachments:
                 async with session.get(attachment.url) as response:
                     response.raise_for_status()
                     async for chunk in response.content.iter_chunked(128 * 1024):
-                        if file.tell() + len(chunk) > attachment.size:
-                            raise aiohttp.ClientPayloadError("Liitedata ylittää Discordin ilmoittaman koon")
                         digest.update(chunk)
                         file.write(chunk)
+            if file.tell() != attachment.size:
+                log.info("Liite %s: Discord ilmoitti %s B, lataus palautti %s B",
+                         attachment.id, attachment.size, file.tell())
             log.info("Liite %s: ladattu %s B (%.2f s), lasketaan tunnisteet",
                      attachment.id, file.tell(), monotonic() - started)
             file.seek(0)
