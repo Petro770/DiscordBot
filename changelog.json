@@ -4,94 +4,182 @@
       "version": "1.0.0",
       "date": "2026-10-19",
       "changes": [
-        {"type": "feat", "text": "Alkuversio – kuvien tulostus, YouTube, Instagram, X, TikTok"}
+        {
+          "type": "feat",
+          "text": "Alkuversio – kuvien tulostus, YouTube, Instagram, X, TikTok"
+        }
       ]
     },
     {
       "version": "1.0.1",
       "date": "2026-10-26",
       "changes": [
-        {"type": "feat", "text": "Changelog-DM: boti kertoo mitä uutta on tullut"},
-        {"type": "break", "text": "POISTA/DELETE-käsky poistaa viestin automaattisesti"}
+        {
+          "type": "feat",
+          "text": "Changelog-DM: boti kertoo mitä uutta on tullut"
+        },
+        {
+          "type": "break",
+          "text": "POISTA/DELETE-käsky poistaa viestin automaattisesti"
+        }
       ]
     },
     {
       "version": "1.0.2",
       "date": "2026-10-27",
       "changes": [
-        {"type": "feat", "text": "Twitch-klipit ja VOD:it – liitä linkki, boti lataa ja lähettää"}
+        {
+          "type": "feat",
+          "text": "Twitch-klipit ja VOD:it – liitä linkki, boti lataa ja lähettää"
+        }
       ]
     },
     {
       "version": "1.0.3",
       "date": "2026-10-27",
       "changes": [
-        {"type": "improve", "text": "Changelog-DM: reakoi vain suoritetun toiminnon yhteydessä."}
+        {
+          "type": "improve",
+          "text": "Changelog-DM: reakoi vain suoritetun toiminnon yhteydessä."
+        }
       ]
     },
     {
       "version": "1.0.4",
       "date": "2026-10-28",
       "changes": [
-        {"type": "feat", "text": "Botti odottaa nyt reaktiolla (🎬) käsitelläänkö linkki – @maininta ohittaa kyselyn"},
-        {"type": "feat", "text": "JAA/FORWARD-käsky lähettää yksityisviestin myös julkiselle kanavalle"}
+        {
+          "type": "feat",
+          "text": "Botti odottaa nyt reaktiolla (🎬) käsitelläänkö linkki – @maininta ohittaa kyselyn"
+        },
+        {
+          "type": "feat",
+          "text": "JAA/FORWARD-käsky lähettää yksityisviestin myös julkiselle kanavalle"
+        }
       ]
     },
     {
       "version": "1.0.5",
       "date": "2026-10-28",
       "changes": [
-        {"type": "feat", "text": "Botti tukee nyt käyttäjäkohtaisia asetuksia"},
-        {"type": "feat", "text": "Uudet komennot metadatan hallintaan:\\n• `SISÄLTÖ POIS` / `CONTENT OFF`: Metadata poistetaan, lähetetään vain tiedosto\\n• `SISÄLTÖ PÄÄLLÄ` / `CONTENT ON`: Metadata palautetaan"}
+        {
+          "type": "feat",
+          "text": "Botti tukee nyt käyttäjäkohtaisia asetuksia"
+        },
+        {
+          "type": "feat",
+          "text": "Uudet komennot metadatan hallintaan:\\n• `SISÄLTÖ POIS` / `CONTENT OFF`: Metadata poistetaan, lähetetään vain tiedosto\\n• `SISÄLTÖ PÄÄLLÄ` / `CONTENT ON`: Metadata palautetaan"
+        }
       ]
     },
     {
       "version": "1.0.6",
       "date": "2026-10-28",
       "changes": [
-        {"type": "feat", "text": "Ohjekomennot – 'OHJE', 'OHJE SISÄLTÖ', 'OHJE POISTA', 'OHJE JAA'"}
+        {
+          "type": "feat",
+          "text": "Ohjekomennot – 'OHJE', 'OHJE SISÄLTÖ', 'OHJE POISTA', 'OHJE JAA'"
+        }
       ]
-    },{
+    },
+    {
       "version": "1.0.7",
       "date": "2025-10-29",
       "changes": [
-        {"type": "feat", "text": "Viestien automaattinen poisto: bot seuraa lähettämiansa viestejä (DM/ ja Channels/ -kansiot) ja poistaa ne oletusarvoisesti 365 päivän kuluttua."},
-        {"type": "feat", "text": "UNOHDAMINUT-komento: poistaa kaiken botin tallentaman käyttäjästä – kaikki DM-viestit Discordista, tracking-tiedostot ja käyttäjäasetukset."}
+        {
+          "type": "feat",
+          "text": "Viestien automaattinen poisto: bot seuraa lähettämiansa viestejä (DM/ ja Channels/ -kansiot) ja poistaa ne oletusarvoisesti 365 päivän kuluttua."
+        },
+        {
+          "type": "feat",
+          "text": "UNOHDAMINUT-komento: poistaa kaiken botin tallentaman käyttäjästä – kaikki DM-viestit Discordista, tracking-tiedostot ja käyttäjäasetukset."
+        }
       ]
     },
     {
       "version": "1.1.0",
       "date": "2026-11-25",
       "changes": [
-        {"type": "feat", "text": "Botti voi vastata mainintoihin lähiverkon Ollama-malleilla, jatkaa keskustelua ja tulkita kuvaliitteitä."},
-        {"type": "feat", "text": "Hallintapaneelissa voi tarkistaa Git-version, valita haaran ja päivittää botin."},
-        {"type": "feat", "text": "Leikepöytälataukset ja SoundCloud-aaltomuotovideot saivat asetukset, esikatselun ja latauksen tilan hallintapaneeliin."},
-        {"type": "feat", "text": "Kanavan liiteindeksi tunnistaa kuvakopioita ja uudelleenlähetyksiä. Varoitustavan voi valita käyttäjäkohtaisesti."},
-        {"type": "feat", "text": "AliExpress-tuotelinkeistä voi näyttää saatavilla olevat tuotetiedot Discordissa."},
-        {"type": "improve", "text": "Botin aiempia ajastamattomia kanavaviestejä voi etsiä ja siivota asetusten mukaan."}
+        {
+          "type": "feat",
+          "text": "Botti voi vastata mainintoihin lähiverkon Ollama-malleilla, jatkaa keskustelua ja tulkita kuvaliitteitä."
+        },
+        {
+          "type": "feat",
+          "text": "Hallintapaneelissa voi tarkistaa Git-version, valita haaran ja päivittää botin."
+        },
+        {
+          "type": "feat",
+          "text": "Leikepöytälataukset ja SoundCloud-aaltomuotovideot saivat asetukset, esikatselun ja latauksen tilan hallintapaneeliin."
+        },
+        {
+          "type": "feat",
+          "text": "Kanavan liiteindeksi tunnistaa kuvakopioita ja uudelleenlähetyksiä. Varoitustavan voi valita käyttäjäkohtaisesti."
+        },
+        {
+          "type": "feat",
+          "text": "AliExpress-tuotelinkeistä voi näyttää saatavilla olevat tuotetiedot Discordissa."
+        },
+        {
+          "type": "improve",
+          "text": "Botin aiempia ajastamattomia kanavaviestejä voi etsiä ja siivota asetusten mukaan."
+        }
       ]
     },
     {
       "version": "1.2.0",
       "date": "2026-11-26",
       "changes": [
-        {"type": "feat", "text": "Hallintapaneelin AI-keskustelut-näkymä näyttää jonot, malliyritykset, virheet ja tarvittaessa tekstijäljityksen."},
-        {"type": "improve", "text": "Ollama saa keskustelun taustaksi aiempia viestejä, puhujia ja Discordin vastausviittaukset."},
-        {"type": "fix", "text": "Ollama, liiteindeksi ja viestireititys toimivat erillään myös virhetilanteissa. Tilapäinen liitevirhe säilyttää historian jatkokohdan."},
-        {"type": "fix", "text": "Tulostuksen väliaikaistiedostot siivotaan virheissä. SoundCloudin FFmpeg-käsittely ja viimeistely aikakatkaistaan jumitilanteessa."},
-        {"type": "fix", "text": "GUI kertoo selvemmin Git-, lataus- ja kirjautumisvirheistä. Windows-päivitys tarkistaa pythonw.exe:n ennen botin pysäyttämistä."},
-        {"type": "improve", "text": "Viestien oletussäilytys on 30 päivää, jos MESSAGE_RETENTION_DAYS puuttuu tai on tyhjä. Aiemmin asetettu arvo säilyy."},
-        {"type": "improve", "text": "Suljetun changelog-DM:n tilalle voidaan lähettää hiljainen ilmoitus alkuperäiseen kanavaan."}
+        {
+          "type": "feat",
+          "text": "Hallintapaneelin AI-keskustelut-näkymä näyttää jonot, malliyritykset, virheet ja tarvittaessa tekstijäljityksen."
+        },
+        {
+          "type": "improve",
+          "text": "Ollama saa keskustelun taustaksi aiempia viestejä, puhujia ja Discordin vastausviittaukset."
+        },
+        {
+          "type": "fix",
+          "text": "Ollama, liiteindeksi ja viestireititys toimivat erillään myös virhetilanteissa. Tilapäinen liitevirhe säilyttää historian jatkokohdan."
+        },
+        {
+          "type": "fix",
+          "text": "Tulostuksen väliaikaistiedostot siivotaan virheissä. SoundCloudin FFmpeg-käsittely ja viimeistely aikakatkaistaan jumitilanteessa."
+        },
+        {
+          "type": "fix",
+          "text": "GUI kertoo selvemmin Git-, lataus- ja kirjautumisvirheistä. Windows-päivitys tarkistaa pythonw.exe:n ennen botin pysäyttämistä."
+        },
+        {
+          "type": "improve",
+          "text": "Viestien oletussäilytys on 30 päivää, jos MESSAGE_RETENTION_DAYS puuttuu tai on tyhjä. Aiemmin asetettu arvo säilyy."
+        },
+        {
+          "type": "improve",
+          "text": "Suljetun changelog-DM:n tilalle voidaan lähettää hiljainen ilmoitus alkuperäiseen kanavaan."
+        }
       ]
     },
     {
       "version": "1.2.1",
       "date": "2026-11-26",
       "changes": [
-        {"type": "fix", "text": "Botin lähetysjono ja HTTP-istunto toimivat käynnistyksissä erillään ja sulkeutuvat botin mukana."},
-        {"type": "fix", "text": "Hallintapaneeli tarkistaa kohdehaaran Python-riippuvuudet ennen päivitystä. Windowsin GUI käynnistyy pythonw.exe:llä."},
-        {"type": "fix", "text": "Liiteindeksi odottaa SQLite-lukon vapautumista ja keskeyttää ilmoitettua kokoa suuremmat liitelataukset."},
-        {"type": "fix", "text": "Ollaman virheelliset mallitiedot käsitellään hallitusti ja FFmpeg-virheissä luetaan vain lokin loppu."}
+        {
+          "type": "fix",
+          "text": "Botin lähetysjono ja HTTP-istunto toimivat käynnistyksissä erillään ja sulkeutuvat botin mukana."
+        },
+        {
+          "type": "fix",
+          "text": "Hallintapaneeli tarkistaa kohdehaaran Python-riippuvuudet ennen päivitystä. Windowsin GUI käynnistyy pythonw.exe:llä."
+        },
+        {
+          "type": "fix",
+          "text": "Liiteindeksi odottaa SQLite-lukon vapautumista ja keskeyttää ilmoitettua kokoa suuremmat liitelataukset."
+        },
+        {
+          "type": "fix",
+          "text": "Ollaman virheelliset mallitiedot käsitellään hallitusti ja FFmpeg-virheissä luetaan vain lokin loppu."
+        }
       ]
     },
     {
@@ -127,6 +215,32 @@
         {
           "type": "improve",
           "text": "AI-keskustelujen vianetsintä näyttää keskustelun jatkumisen ja mallin ajoitukset. Viestitekstit voi kopioida erikseen."
+        }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "type": "feat",
+          "text": "Botti indeksoi määritettyjen kanavien liitehistorian automaattisesti taustalla."
+        },
+        {
+          "type": "feat",
+          "text": "Valinnainen Ollama-kuvatulkki pienentää suuret kuvat ja tallentaa kuvaukset SQLiteen."
+        },
+        {
+          "type": "fix",
+          "text": "Ollama painottaa uusinta viestiä, hyödyntää kanavakontekstia ja käyttää toimivaa palvelinta ja mallia uudelleen. Toistuvat vastausosiot siistitään."
+        },
+        {
+          "type": "fix",
+          "text": "FFmpeg alustetaan tarvittaessa ja käyttöoikeusvirheet käsitellään latauksissa."
+        },
+        {
+          "type": "fix",
+          "text": "Hallintapaneeli sulkee vanhan ikkunan sovelluksen päivityksessä."
         }
       ]
     }

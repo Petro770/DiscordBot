@@ -39,7 +39,9 @@ komento ja yksi lyhyt esimerkki.
   ja mahdollisia kuvakopioita. `/duplikaatit` hakee kopioita liitteen
   perusteella. `/repostaajat` listaa viisi eniten täsmällisiä
   liitekopioita lähettänyttä käyttäjää nykyisellä kanavalla.
-  `/indeksoi` lukee kanavan historiaa ja vaatii viestien hallintaoikeuden.
+  Botti indeksoi määritettyjen kanavien liitehistorian automaattisesti.
+  Valinnainen kuvatulkki tallentaa indeksoitujen kuvien kuvaukset SQLiteen.
+  `/indeksoi` pyytää taustatarkistusta ja vaatii viestien hallinta- ja lukuoikeuden.
 - `KUVAKOPIOVAROITUS KANAVA`, `KUVAKOPIOVAROITUS DM` ja
   `KUVAKOPIOVAROITUS POIS` muuttavat mahdollisten kuvakopioiden varoitustapaa.
   `REPOSTAUSVAROITUS` samoilla vaihtoehdoilla koskee täsmällisiä liitekopioita.
