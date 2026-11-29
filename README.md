@@ -343,7 +343,8 @@ kierroksella, jos lähdeviesti ja liite ovat edelleen saatavilla.
 Kun Ollama-vastaukset ovat käytössä, voit kysyä indeksoidulla kanavalla
 `@Botti minkälaisia kuvia @Henkilö on lähettänyt?`. Käytä Discord-mainintaa
 henkilön valintaan. Botti hakee satunnaisen valmiin kuvauksen saman kanavan
-liitteistä, käyttää sitä esimerkkinä ja linkittää alkuperäiseen viestiin.
+liitteistä, vastaa omalla persoonallaan ja keskustelun sävyllä sekä linkittää
+alkuperäiseen viestiin.
 Jos tekstimalli ei vastaa, botti näyttää tallennetun kuvauksen ja linkin.
 
 ## Kanavan liitteiden indeksointi
