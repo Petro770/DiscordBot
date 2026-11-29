@@ -340,6 +340,12 @@ kohti, joten täsmälleen samat kuvat jakavat kuvauksen. Kuvaukset jäävät
 tietokantaan. Tilapäisen virheen jälkeen kuva voidaan tulkita uudella
 kierroksella, jos lähdeviesti ja liite ovat edelleen saatavilla.
 
+Kun Ollama-vastaukset ovat käytössä, voit kysyä indeksoidulla kanavalla
+`@Botti minkälaisia kuvia @Henkilö on lähettänyt?`. Käytä Discord-mainintaa
+henkilön valintaan. Botti hakee satunnaisen valmiin kuvauksen saman kanavan
+liitteistä, käyttää sitä esimerkkinä ja linkittää alkuperäiseen viestiin.
+Jos tekstimalli ei vastaa, botti näyttää tallennetun kuvauksen ja linkin.
+
 ## Kanavan liitteiden indeksointi
 
 Botti indeksoi uudet liitteet oletuksena `TARGET_CHANNEL_ID`-kanavalta.

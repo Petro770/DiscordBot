@@ -59,3 +59,17 @@ class ImageInterpretationTests(unittest.TestCase):
             image.save(original, format="PNG")
             original.seek(0)
             self.assertEqual(_prepare_indexed_image(original), original.getvalue())
+
+
+    def test_image_samples_are_scoped_to_channel_and_author(self):
+        with tempfile.TemporaryDirectory() as folder:
+            index = AttachmentIndex(Path(folder) / "attachments.sqlite3")
+            index.initialize()
+            image = Fingerprint(b"a" * 32, phash=b"b" * 8)
+            for channel, message, author in [(1, 10, 100), (1, 11, 200), (2, 12, 100)]:
+                index.save(channel, message, message + 10, "photo.png", image)
+                index.save_message_author(channel, message, author, False)
+            index.save_image_interpretation(image.sha256, "Koiran kuva.", "vision")
+
+            self.assertEqual(index.sample_user_images(1, 100), [(10, 20, "Koiran kuva.")])
+            self.assertEqual(index.sample_user_images(1, 300), [])

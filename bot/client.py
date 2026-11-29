@@ -48,7 +48,7 @@ def register_events(bot: discord.Client, print_queue: PrintQueue):
     attachments = ChannelAttachments(bot, config.ATTACHMENT_INDEX_CHANNEL_IDS)
 
     ollama_hosts = OllamaHosts(config.OLLAMA_HOSTS)
-    ollama = OllamaReplies(ollama_hosts) if config.ENABLE_OLLAMA else None
+    ollama = OllamaReplies(ollama_hosts, attachment_index=attachments.index) if config.ENABLE_OLLAMA else None
     log.info(
         "Ollama: %s | OLLAMA_CHANNEL_IDS=%s (%s) | palvelimia=%s | mallit=%s | poissulut=%s",
         "käytössä" if ollama else "pois käytöstä (ENABLE_OLLAMA)",
