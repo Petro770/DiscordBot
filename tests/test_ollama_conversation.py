@@ -109,6 +109,22 @@ class OllamaConversationTests(unittest.IsolatedAsyncioTestCase):
         background = {"kanavaviestit": [{"kirjoittaja": "botti", "teksti": old}]}
         self.assertTrue(_repeats_previous_answer(old, [], json.dumps(background)))
 
+    async def test_image_intent_uses_discord_mention_and_validates_model_output(self):
+        from bot.ollama import OllamaReplies
+
+        replies = OllamaReplies()
+        with patch("bot.ollama._generate", new_callable=AsyncMock) as generate:
+            generate.return_value = ('{"action":"image_history","terms":["meem"]}', ("host", "model"))
+            self.assertEqual(await replies._classify_image_intent("Onko <@42> postannut meemejä?", 5),
+                             (42, ("meem",)))
+            self.assertIn("HENKILÖ", generate.await_args.args[0])
+            self.assertNotIn("<@42>", generate.await_args.args[0])
+            self.assertIsNone(await replies._classify_image_intent("Mitä <@42> ja <@43> postasivat?", 6))
+            generate.assert_awaited_once()
+            for result in ('{"action":"chat","terms":[]}', '{"action":"image_history","terms":[42]}', "hups"):
+                generate.return_value = (result, ("host", "model"))
+                self.assertIsNone(await replies._classify_image_intent("Hei <@42>", 7))
+
     async def test_image_description_is_accepted_with_plain_text_prompt(self):
         from bot.ollama import _generate_on_host
 

@@ -73,3 +73,5 @@ class ImageInterpretationTests(unittest.TestCase):
 
             self.assertEqual(index.sample_user_images(1, 100), [(10, 20, "Koiran kuva.")])
             self.assertEqual(index.sample_user_images(1, 300), [])
+            self.assertEqual(index.sample_user_images(1, 100, ("KOIR",)), [(10, 20, "Koiran kuva.")])
+            self.assertEqual(index.sample_user_images(1, 100, ("meem",)), [])

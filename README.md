@@ -347,6 +347,13 @@ liitteistä, vastaa omalla persoonallaan ja keskustelun sävyllä sekä linkitt�
 alkuperäiseen viestiin.
 Jos tekstimalli ei vastaa, botti näyttää tallennetun kuvauksen ja linkin.
 
+Aseta `ENABLE_OLLAMA_INTENT_ROUTING=true` tiedostoon `.env` ja käynnistä botti
+uudelleen, jos haluat tunnistaa myös vapaamuotoisia kuvahistoriapyyntöjä,
+kuten `@Botti onko @Henkilö postannut tänne meemejä?`. Tulkki käyttää
+viestissä olevaa yhtä henkilömainintaa ja hakee mahdollisia hakusanoja valmiista
+kuvauksista. Suora kysymysmuoto toimii ilman ylimääräistä mallikutsua.
+Jos tulkinta epäonnistuu, viesti jatkuu tavallisena Ollama-keskusteluna.
+
 ## Kanavan liitteiden indeksointi
 
 Botti indeksoi uudet liitteet oletuksena `TARGET_CHANNEL_ID`-kanavalta.

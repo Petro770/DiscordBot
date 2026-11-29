@@ -14,6 +14,9 @@ from bot.ollama_trace import TEXT_FIELDS, monitor_log
 
 
 _LABELS = {
+    "intent_check": "Tunnistaa pyydettyä toimintoa",
+    "intent_image_history": "Kuvahistoriapyyntö tunnistettu",
+    "intent_fallback": "Jatkaa tavallisena keskusteluna",
     "image_index_input": "Hakee indeksoitua kuvaa",
     "image_index_saved": "Kuvaus tallennettu",
     "image_index_skipped": "Liite ohitettu",

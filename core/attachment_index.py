@@ -125,14 +125,21 @@ class AttachmentIndex:
                 LIMIT 1
             """, (after_row, *sorted(channels))).fetchone()
 
-    def sample_user_images(self, channel_id: int, author_id: int) -> list[tuple[int, int, str]]:
+    def sample_user_images(
+        self, channel_id: int, author_id: int, terms: tuple[str, ...] = (),
+    ) -> list[tuple[int, int, str]]:
+        search_terms = tuple(term.casefold() for term in terms)
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
+            db.create_function("matches_image_terms", 1, lambda text: not search_terms or any(
+                term in text.casefold() for term in search_terms
+            ))
             return db.execute("""
                 SELECT a.message_id, a.attachment_id, i.description
                 FROM attachments AS a
                 JOIN attachment_message_authors AS m USING (channel_id, message_id)
                 JOIN image_interpretations AS i USING (sha256)
                 WHERE a.channel_id = ? AND m.author_id = ? AND a.phash IS NOT NULL
+                  AND matches_image_terms(i.description)
                 ORDER BY RANDOM()
                 LIMIT 5
             """, (channel_id, author_id)).fetchall()
