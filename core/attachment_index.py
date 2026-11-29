@@ -66,6 +66,14 @@ class RepostStats:
     unknown_authors: int
 
 
+@dataclass(frozen=True)
+class ImageHistorySample:
+    described_count: int
+    keyword_count: int
+    keyword_hits: list[tuple[int, int, str]]
+    other_images: list[tuple[int, int, str]]
+
+
 class AttachmentIndex:
     def __init__(self, path: Path):
         self.path = path
@@ -125,24 +133,53 @@ class AttachmentIndex:
                 LIMIT 1
             """, (after_row, *sorted(channels))).fetchone()
 
+    def image_history_sample(
+        self, channel_id: int, author_id: int, terms: tuple[str, ...] = (), *, limit: int = 8,
+    ) -> ImageHistorySample:
+        search_terms = {term.casefold() for term in terms}
+        meme_search = bool(search_terms.intersection({"meem", "meemi", "meemit", "meemejä", "meme", "memes"}))
+        if meme_search:
+            search_terms.update(("meem", "meme"))
+
+        def relevance(description, filename):
+            text = f"{description}\n{filename}".casefold()
+            if any(term in text for term in search_terms):
+                return 2
+            # These cues only prioritize candidates for the model to evaluate.
+            if meme_search and any(cue in text for cue in ("vitsi", "humoris", "huumor", "kuvatekst", "pilakuv", "sarjakuv")):
+                return 1
+            return 0
+
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
+            db.create_function("image_relevance", 2, relevance, deterministic=True)
+            rows = db.execute("""
+                WITH scoped AS (
+                    SELECT a.message_id, a.attachment_id, i.description,
+                           CASE WHEN ? THEN image_relevance(i.description, a.filename) ELSE 0 END AS score
+                    FROM attachments AS a
+                    JOIN attachment_message_authors AS m USING (channel_id, message_id)
+                    JOIN image_interpretations AS i USING (sha256)
+                    WHERE a.channel_id = ? AND m.author_id = ? AND a.phash IS NOT NULL
+                ), ranked AS (
+                    SELECT *, score = 2 AS hit, COUNT(*) OVER (PARTITION BY (score = 2)) AS group_size,
+                           ROW_NUMBER() OVER (PARTITION BY (score = 2) ORDER BY score DESC, RANDOM()) AS position
+                    FROM scoped
+                )
+                SELECT hit, group_size, message_id, attachment_id, description
+                FROM ranked WHERE position <= ? ORDER BY position
+            """, (bool(search_terms), channel_id, author_id, limit))
+            groups = ([], [])
+            counts = [0, 0]
+            for hit, size, message_id, attachment_id, description in rows:
+                counts[hit] = size
+                groups[hit].append((message_id, attachment_id, description))
+        return ImageHistorySample(sum(counts), counts[1], groups[1], groups[0])
+
     def sample_user_images(
         self, channel_id: int, author_id: int, terms: tuple[str, ...] = (),
     ) -> list[tuple[int, int, str]]:
-        search_terms = tuple(term.casefold() for term in terms)
-        with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
-            db.create_function("matches_image_terms", 1, lambda text: not search_terms or any(
-                term in text.casefold() for term in search_terms
-            ))
-            return db.execute("""
-                SELECT a.message_id, a.attachment_id, i.description
-                FROM attachments AS a
-                JOIN attachment_message_authors AS m USING (channel_id, message_id)
-                JOIN image_interpretations AS i USING (sha256)
-                WHERE a.channel_id = ? AND m.author_id = ? AND a.phash IS NOT NULL
-                  AND matches_image_terms(i.description)
-                ORDER BY RANDOM()
-                LIMIT 5
-            """, (channel_id, author_id)).fetchall()
+        sample = self.image_history_sample(channel_id, author_id, terms, limit=5)
+        return sample.keyword_hits if terms else sample.other_images
 
     def save_image_interpretation(self, sha256: bytes, description: str, model: str) -> None:
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db, db:

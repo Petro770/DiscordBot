@@ -17,7 +17,7 @@ _trace.setLevel(logging.INFO)
 monitor_log = logging.getLogger("ollama.monitor")
 monitor_log.propagate = False
 monitor_log.setLevel(logging.INFO)
-TEXT_FIELDS = {"content", "system", "user", "history"}
+TEXT_FIELDS = {"content", "system", "user", "history", "search_terms"}
 
 
 def setup_trace():

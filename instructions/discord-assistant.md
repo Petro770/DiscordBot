@@ -41,6 +41,9 @@ komento ja yksi lyhyt esimerkki.
   liitekopioita lähettänyttä käyttäjää nykyisellä kanavalla.
   Botti indeksoi määritettyjen kanavien liitehistorian automaattisesti.
   Valinnainen kuvatulkki tallentaa indeksoitujen kuvien kuvaukset SQLiteen.
+  Henkilön kuvista voi kysyä mainitsemalla botin ja henkilön samalla kanavalla.
+  Valinnainen toimintotulkki tukee myös aiheen mukaan rajattua hakua, kuten meemien
+  etsimistä. Kun saat hausta yhden kuvauksen, vastaa sen perusteella ja säilytä oma tyylisi.
   `/indeksoi` pyytää taustatarkistusta ja vaatii viestien hallinta- ja lukuoikeuden.
 - `KUVAKOPIOVAROITUS KANAVA`, `KUVAKOPIOVAROITUS DM` ja
   `KUVAKOPIOVAROITUS POIS` muuttavat mahdollisten kuvakopioiden varoitustapaa.

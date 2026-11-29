@@ -17,6 +17,7 @@ _LABELS = {
     "intent_check": "Tunnistaa pyydettyä toimintoa",
     "intent_image_history": "Kuvahistoriapyyntö tunnistettu",
     "intent_fallback": "Jatkaa tavallisena keskusteluna",
+    "image_history_match_error": "Kuvausten aihevertailu epäonnistui",
     "image_index_input": "Hakee indeksoitua kuvaa",
     "image_index_saved": "Kuvaus tallennettu",
     "image_index_skipped": "Liite ohitettu",
@@ -44,7 +45,13 @@ _LABELS = {
     "cancelled": "Peruttu",
     "failed": "Käsittelyvirhe",
 }
-_OUTCOMES = {"success": "Valmis", "fallback": "Lähetetty ilman mallivastausta", "send_error": "Lähetys epäonnistui"}
+_OUTCOMES = {
+    "success": "Valmis", "fallback": "Lähetetty ilman mallivastausta", "send_error": "Lähetys epäonnistui",
+    "image_history_empty": "Henkilön kuville ei ole kuvauksia tällä kanavalla",
+    "image_history_no_match": "Tarkistetuissa kuvauksissa ei aiheosumaa",
+    "image_history_model_error": "Mallilta ei saatu aihevertailua",
+    "image_history_source_error": "Alkuperäisen kuvan tarkistus epäonnistui",
+}
 _TERMINAL = {"finished", "queue_full", "cancelled", "failed", "image_index_saved", "image_index_skipped"}
 _PRIVATE_FIELDS = TEXT_FIELDS | {"style", "session_style", "channel_name", "attachments", "preview"}
 
@@ -63,6 +70,18 @@ class _MonitorHandler(logging.Handler):
 
 
 def _label(event):
+    if event["event"] == "image_history_search":
+        label = f'Henkilön kuvattuja liitteitä {event["described_count"]}'
+        if event["keyword_count"] is None:
+            return label
+        terms = ", ".join(event.get("search_terms", ()))
+        label += f', hakusanaosumia {event["keyword_count"]}'
+        return f"{label} ({terms})" if terms else label
+    if event["event"] == "image_history_compare":
+        return f'Ollama arvioi kuvausten sopivuutta aiheeseen ({event["candidate_count"]} kpl)'
+    if event["event"] == "image_history_selected":
+        methods = {"random": "satunnainen esimerkki", "keyword": "hakusana", "semantic": "kuvauksen merkitys"}
+        return f'Kuva löytyi ({methods[event["match_type"]]})'
     if event["event"] == "models_exhausted":
         if event["has_image"] and not event["attempts"]:
             return "Kuvamallia ei löytynyt"
@@ -277,7 +296,7 @@ class AiMonitor(QDialog):
             self._copy_diagnostics(include_text=True)
 
     def _copy_diagnostics(self, include_text=False):
-        excluded = _PRIVATE_FIELDS - {"content", "user", "history"} if include_text else _PRIVATE_FIELDS
+        excluded = _PRIVATE_FIELDS - {"content", "user", "history", "search_terms"} if include_text else _PRIVATE_FIELDS
         rows = [{key: value for key, value in event.items() if key not in excluded}
                 for event in self._events() if event["event"] != "attachments"]
         QApplication.clipboard().setText("\n".join(json.dumps(row, ensure_ascii=False) for row in rows))

@@ -349,9 +349,18 @@ Jos tekstimalli ei vastaa, botti näyttää tallennetun kuvauksen ja linkin.
 
 Aseta `ENABLE_OLLAMA_INTENT_ROUTING=true` tiedostoon `.env` ja käynnistä botti
 uudelleen, jos haluat tunnistaa myös vapaamuotoisia kuvahistoriapyyntöjä,
-kuten `@Botti onko @Henkilö postannut tänne meemejä?`. Tulkki käyttää
-viestissä olevaa yhtä henkilömainintaa ja hakee mahdollisia hakusanoja valmiista
-kuvauksista. Yllä oleva meemikysymys ja vastaavat suorat muodot toimivat
+kuten `@Botti missä on @Henkilö meemit?`. Botti käyttää viestin henkilömainintaa
+lähettäjän valintaan ja etsii tulkin hakusanoja kyseisen henkilön valmiista
+kuvauksista ja tiedostonimistä tällä kanavalla. Jos saatavilla olevaa suoraa osumaa
+ei löydy, Ollama arvioi enintään kahdeksan kuvauksen sopivuuden kysymykseen.
+Meemihaussa esimerkiksi vitsiä tai kuvatekstiä kuvaavat liitteet pääsevät ensin
+arvioitaviksi. Näin jo tallennettu kuvaus voi löytyä ilman sanaa `meemi`.
+Botti tarkistaa alkuperäisen viestin ja liitteen ennen kuvauksen käyttöä.
+Jos aiheosumaa ei löydy, vastaus kertoo, kuinka monta kuvausta tarkistettiin.
+AI-keskustelut-näkymä näyttää lähettäjän kuvattujen liitteiden ja
+hakusanaosumien määrät sekä sen, miten linkitetty kuva löytyi.
+
+Muoto `@Botti onko @Henkilö postannut tänne meemejä?` ja vastaavat suorat muodot toimivat
 ilman erillistä tulkintakutsua. Vapaamuotoiseen tulkintaan voi käyttää myös
 kuvamallia tekstisyötteellä. Tulkin aikarajaa voi säätää asetuksella
 `OLLAMA_INTENT_TIMEOUT_SECONDS` (oletus 30 sekuntia).
