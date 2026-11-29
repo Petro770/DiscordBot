@@ -7,7 +7,7 @@ from config import TARGET_CHANNEL_ID
 from printer.queue import PrintQueue
 from bot.handlers import MessageHandlers
 from bot.attachments import ChannelAttachments
-from bot.ollama import OllamaReplies
+from bot.ollama import OllamaHosts, OllamaReplies
 from core.logging import log
 from core.queue import TaskQueue
 from user.tracker import start_cleanup_task, track_unscheduled_message
@@ -23,7 +23,9 @@ class BotClient(discord.Client):
 
     async def _close_runtime(self):
         await super().close()
-        tasks = [task for name in ("_worker_task", "_cleanup_task", "_msg_cleanup_task")
+        task_names = ("_worker_task", "_cleanup_task", "_msg_cleanup_task",
+                      "_attachment_history_task", "_attachment_interpretation_task")
+        tasks = [task for name in task_names
                  if (task := getattr(self, name, None)) is not None]
         for task in tasks:
             task.cancel()
@@ -45,7 +47,8 @@ def register_events(bot: discord.Client, print_queue: PrintQueue):
     handlers = bot._message_handlers = MessageHandlers(bot, print_queue, task_queue)
     attachments = ChannelAttachments(bot, config.ATTACHMENT_INDEX_CHANNEL_IDS)
 
-    ollama = OllamaReplies() if config.ENABLE_OLLAMA else None
+    ollama_hosts = OllamaHosts(config.OLLAMA_HOSTS)
+    ollama = OllamaReplies(ollama_hosts) if config.ENABLE_OLLAMA else None
     log.info(
         "Ollama: %s | OLLAMA_CHANNEL_IDS=%s (%s) | palvelimia=%s | mallit=%s | poissulut=%s",
         "käytössä" if ollama else "pois käytöstä (ENABLE_OLLAMA)",
@@ -106,6 +109,20 @@ def register_events(bot: discord.Client, print_queue: PrintQueue):
             await attachments.setup()
         except Exception:
             log.exception("Liiteindeksin käyttöönotto epäonnistui")
+        else:
+            task = getattr(bot, "_attachment_history_task", None)
+            if attachments.channels and (task is None or task.done()):
+                bot._attachment_history_task = asyncio.create_task(attachments.run_history_index())
+            if attachments.channels and config.ENABLE_ATTACHMENT_IMAGE_INTERPRETATION and ollama_hosts.hosts:
+                task = getattr(bot, "_attachment_interpretation_task", None)
+                if task is None or task.done():
+                    bot._attachment_interpretation_task = asyncio.create_task(
+                        attachments.run_image_interpretation(ollama_hosts)
+                    )
+            try:
+                await attachments.sync_commands()
+            except Exception:
+                log.exception("Liiteindeksin Discord-komentojen synkronointi epäonnistui")
 
         # Alusta tehtäväjono (ennen kahta muuta)
         await task_queue.start()

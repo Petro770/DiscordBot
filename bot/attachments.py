@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import Counter
+from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -12,6 +13,7 @@ import discord
 from discord import app_commands
 
 import config
+from bot.ollama import OllamaHosts, interpret_attachment_image, supports_attachment_interpretation
 from core.attachment_index import AttachmentIndex, Fingerprint, Match, RepostStats, fingerprint
 from core.logging import log
 from user.settings import DEFAULTS, WARNING_MODE_LABELS, get_user_entry, set_setting
@@ -19,16 +21,8 @@ from user.tracker import register_message
 
 HISTORY_BATCH_SIZE = 1000
 HISTORY_BATCH_SECONDS = 120
-
-
-class ScanContinuation(discord.ui.View):
-    def __init__(self, attachments: "ChannelAttachments"):
-        super().__init__(timeout=600)
-        self.attachments = attachments
-
-    @discord.ui.button(label="Jatka indeksointia", style=discord.ButtonStyle.primary)
-    async def continue_scan(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        await self.attachments._scan(interaction, continuation=self)
+HISTORY_POLL_SECONDS = 60
+HISTORY_CHANNEL_TYPES = (discord.TextChannel, discord.Thread, discord.VoiceChannel, discord.StageChannel)
 
 
 WARNING_TYPES = {
@@ -91,24 +85,32 @@ class WarningPreferences(discord.ui.View):
 
 class ChannelAttachments:
     def __init__(self, bot: discord.Client, channels: frozenset[int]):
+        self.bot = bot
         self.channels = channels
         root = Path(__file__).resolve().parent.parent
         self.index = AttachmentIndex(root / "Channels" / "attachments.sqlite3")
         self._downloads = asyncio.Semaphore(1)
-        self._scanning: set[int] = set()
+        self._history_wakeup = asyncio.Event()
+        self._scanning_channel: int | None = None
+        self._initialized = False
         self._synced = False
         self.tree = app_commands.CommandTree(bot)
         self.tree.command(name="repostaajat", description="Näytä tämän kanavan eniten liitteitä uudelleen lähettäneet.")(self.reposters)
-        self.tree.command(name="indeksoi", description="Indeksoi erä kanavan vanhoja liitteitä.")(self.scan)
+        self.tree.command(name="indeksoi", description="Pyydä kanavan liitehistorian tarkistusta.")(self.scan)
         self.tree.command(name="duplikaatit", description="Etsi tiedoston kopioita tältä kanavalta.")(self.search)
 
     async def setup(self) -> None:
-        if self._synced:
+        if self._initialized:
             return
         log.info("Liiteindeksi: alustetaan SQLite, kanavat=%s, kuvavaroituksen raja=%g %%",
                  sorted(self.channels), config.REPOST_WARNING_THRESHOLD)
         await asyncio.to_thread(self.index.initialize)
-        log.info("Liiteindeksi: SQLite valmis, synkronoidaan Discord-komennot")
+        self._initialized = True
+        log.info("Liiteindeksi: SQLite valmis")
+
+    async def sync_commands(self) -> None:
+        if self._synced:
+            return
         await self.tree.sync()
         self._synced = True
         log.info("Liiteindeksi: Discord-komennot synkronoitu")
@@ -319,79 +321,119 @@ class ChannelAttachments:
 
     @app_commands.guild_only()
     async def scan(self, interaction: discord.Interaction) -> None:
-        await self._scan(interaction)
-
-    async def _scan(
-        self, interaction: discord.Interaction, *, continuation: ScanContinuation | None = None
-    ) -> None:
         if not await self._check(interaction, scan=True):
             return
         channel = interaction.channel
-        if not isinstance(channel, (discord.TextChannel, discord.Thread, discord.VoiceChannel, discord.StageChannel)):
+        if not isinstance(channel, HISTORY_CHANNEL_TYPES):
             await interaction.response.send_message("Tällä kanavalla ei ole luettavaa viestihistoriaa.", ephemeral=True)
             return
-        if channel.id in self._scanning:
-            log.info("/indeksoi: kanava=%s, indeksointi on jo käynnissä", channel.id)
-            await interaction.response.send_message("Kanavan indeksointi on jo käynnissä.", ephemeral=True)
+        if not interaction.app_permissions.read_message_history or not interaction.app_permissions.view_channel:
+            await interaction.response.send_message("Botti tarvitsee oikeuden nähdä kanavan ja lukea sen historian.",
+                                                    ephemeral=True)
             return
+        if self._scanning_channel == channel.id:
+            content = "Kanavan liitehistorian indeksointi on käynnissä."
+        else:
+            self._history_wakeup.set()
+            content = "Kanavan liitehistoria tarkistetaan seuraavalla taustakierroksella."
+        await interaction.response.send_message(content, ephemeral=True)
 
-        self._scanning.add(channel.id)
-        log.info("/indeksoi: käynnistyy kanavalla %s", channel.id)
-        try:
-            if continuation is None:
-                await interaction.response.defer(ephemeral=True, thinking=True)
-            else:
-                await interaction.response.edit_message(content="Indeksoidaan seuraavaa erää…", view=None)
-                continuation.stop()
-                log.info("/indeksoi: jatkettiin painikkeesta, kanava=%s", channel.id)
-            position = await asyncio.to_thread(self.index.history_position, channel.id)
-            after = discord.Object(id=position) if position else None
-            log.info("/indeksoi: kanava=%s, aiempi historiakohta=%s", channel.id, position)
-            messages = added = unavailable = 0
-            deadline = monotonic() + HISTORY_BATCH_SECONDS
-            has_more = True
-            async for message in channel.history(
-                limit=HISTORY_BATCH_SIZE + 1, after=after, oldest_first=True
-            ):
-                if messages == HISTORY_BATCH_SIZE or monotonic() >= deadline:
-                    log.info("/indeksoi: kanava=%s, erän raja=%s", channel.id,
-                             "viestimäärä" if messages == HISTORY_BATCH_SIZE else "aika")
-                    break
-                new, missing = await self.index_message(message, retry_transient=True)
-                await asyncio.to_thread(self.index.advance_history, channel.id, message.id)
-                log.debug("/indeksoi: historiakohta tallennettu, kanava=%s viesti=%s", channel.id, message.id)
-                messages += 1
-                added += new
-                unavailable += missing
-            else:
-                if messages == 0:
-                    log.info("/indeksoi: kanava=%s, ei uusia viestejä", channel.id)
-                    await interaction.edit_original_response(
-                        content="Ei uusia viestejä indeksoitavaksi. Kanavan historia on ajan tasalla.",
-                        view=None,
-                    )
-                    return
-                has_more = False
+    async def run_history_index(self) -> None:
+        retry_after: dict[int, float] = {}
+        while True:
+            await self.bot.wait_until_ready()
+            self._history_wakeup.clear()
+            has_more = False
+            for channel_id in sorted(self.channels):
+                if monotonic() < retry_after.get(channel_id, 0):
+                    continue
+                self._scanning_channel = channel_id
+                try:
+                    channel = self.bot.get_channel(channel_id)
+                    if channel is None:
+                        channel = await self.bot.fetch_channel(channel_id)
+                    if not isinstance(channel, HISTORY_CHANNEL_TYPES):
+                        raise ValueError("Kanavalla ei ole luettavaa viestihistoriaa.")
+                    permissions = channel.permissions_for(channel.guild.me)
+                    if not permissions.view_channel or not permissions.read_message_history:
+                        raise PermissionError("Botilta puuttuu kanavan tai viestihistorian lukuoikeus.")
+                    has_more |= await self._index_history_batch(channel)
+                    retry_after.pop(channel_id, None)
+                except Exception:
+                    log.exception("Kanavan %s liitehistorian indeksointia yritetään uudelleen", channel_id)
+                    retry_after[channel_id] = monotonic() + HISTORY_POLL_SECONDS
+                finally:
+                    self._scanning_channel = None
 
-            log.info("/indeksoi: kanava=%s, tarkistettu=%s, lisätty=%s, puuttui=%s",
-                     channel.id, messages, added, unavailable)
-            summary = f"Tarkistettu {messages} viestiä. Lisätty {added} uutta liitettä."
-            if unavailable:
-                summary += f" Saatavilla ei ollut {unavailable} liitettä."
-            completion = "Historiaa on vielä jäljellä." if has_more else "Kanavan historia on ajan tasalla."
-            await interaction.edit_original_response(
-                content=f"{completion} {summary}",
-                view=ScanContinuation(self) if has_more else None,
-            )
-        except Exception:
-            log.exception("Kanavan %s liitehistorian indeksointi keskeytyi", channel.id)
-            if interaction.response.is_done():
-                await interaction.edit_original_response(
-                    content="Indeksointi keskeytyi. Voit yrittää jatkaa tallennetusta kohdasta.",
-                    view=ScanContinuation(self),
-                )
-        finally:
-            self._scanning.remove(channel.id)
+            if has_more:
+                await asyncio.sleep(0)
+                continue
+            try:
+                await asyncio.wait_for(self._history_wakeup.wait(), timeout=HISTORY_POLL_SECONDS)
+            except asyncio.TimeoutError:
+                pass
+
+    async def run_image_interpretation(self, hosts: OllamaHosts) -> None:
+        after_row = 0
+        while True:
+            await self.bot.wait_until_ready()
+            delay = 1
+            try:
+                candidate = await asyncio.to_thread(self.index.next_image_to_interpret, self.channels, after_row)
+                if candidate is None:
+                    after_row = 0
+                    delay = HISTORY_POLL_SECONDS
+                else:
+                    after_row, channel_id, message_id, attachment_id, digest = candidate
+                    channel = self.bot.get_channel(channel_id)
+                    if channel is None:
+                        channel = await self.bot.fetch_channel(channel_id)
+                    if isinstance(channel, HISTORY_CHANNEL_TYPES):
+                        message = await channel.fetch_message(message_id)
+                        attachment = next((a for a in message.attachments if a.id == attachment_id), None)
+                        if attachment is not None and supports_attachment_interpretation(attachment):
+                            result = await interpret_attachment_image(attachment, hosts)
+                            if result is None:
+                                delay = HISTORY_POLL_SECONDS
+                            else:
+                                description, model = result
+                                await asyncio.to_thread(self.index.save_image_interpretation, digest, description, model)
+                                log.info("Kuvatulkinta tallennettu | liite=%s | malli=%s", attachment_id, model)
+            except discord.NotFound:
+                log.debug("Kuvatulkinnan lähdeviesti tai liite ei ole saatavilla")
+            except (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError):
+                log.warning("Kuvatulkinnan lähteen haku tai mallipyyntö epäonnistui", exc_info=True)
+                delay = HISTORY_POLL_SECONDS
+            except Exception:
+                log.exception("Kuvatulkinnan taustatyö epäonnistui")
+                delay = HISTORY_POLL_SECONDS
+            await asyncio.sleep(delay)
+
+    async def _index_history_batch(self, channel: discord.abc.Messageable) -> bool:
+        position = await asyncio.to_thread(self.index.history_position, channel.id)
+        after = discord.Object(id=position) if position is not None else None
+        messages = added = unavailable = 0
+        deadline = monotonic() + HISTORY_BATCH_SECONDS
+        has_more = False
+        # Give live messages time to enter the index with duplicate warnings enabled.
+        before = discord.utils.utcnow() - timedelta(seconds=HISTORY_POLL_SECONDS)
+        if position is not None and position >= discord.utils.time_snowflake(before, high=False):
+            return False
+        async for message in channel.history(
+            limit=HISTORY_BATCH_SIZE + 1, after=after, before=before, oldest_first=True
+        ):
+            if messages == HISTORY_BATCH_SIZE or (messages and monotonic() >= deadline):
+                has_more = True
+                break
+            new, missing = await self.index_message(message, retry_transient=True)
+            await asyncio.to_thread(self.index.advance_history, channel.id, message.id)
+            messages += 1
+            added += new
+            unavailable += missing
+        if messages:
+            log.info("Liitehistoria: kanava=%s, tarkistettu=%s, lisätty=%s, puuttui=%s, historiaa jäljellä=%s",
+                     channel.id, messages, added, unavailable, has_more)
+        return has_more
 
     @app_commands.guild_only()
     @app_commands.describe(tiedosto="Tiedosto, jonka kopioita etsitään")

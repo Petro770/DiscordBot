@@ -96,11 +96,41 @@ class AttachmentIndex:
                     is_bot INTEGER NOT NULL,
                     PRIMARY KEY (channel_id, message_id)
                 );
+                CREATE TABLE IF NOT EXISTS image_interpretations (
+                    sha256 BLOB PRIMARY KEY NOT NULL,
+                    description TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    interpreted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS history_progress (
                     channel_id INTEGER PRIMARY KEY,
                     message_id INTEGER NOT NULL
                 );
             """)
+
+    def next_image_to_interpret(
+        self, channels: frozenset[int], after_row: int
+    ) -> tuple[int, int, int, int, bytes] | None:
+        placeholders = ", ".join("?" for _ in channels)
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
+            return db.execute(f"""
+                SELECT a.rowid, a.channel_id, a.message_id, a.attachment_id, a.sha256
+                FROM attachments AS a
+                WHERE a.rowid > ? AND a.channel_id IN ({placeholders})
+                  AND a.phash IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM image_interpretations AS i WHERE i.sha256 = a.sha256
+                  )
+                ORDER BY a.rowid
+                LIMIT 1
+            """, (after_row, *sorted(channels))).fetchone()
+
+    def save_image_interpretation(self, sha256: bytes, description: str, model: str) -> None:
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db, db:
+            db.execute("""
+                INSERT INTO image_interpretations (sha256, description, model)
+                VALUES (?, ?, ?) ON CONFLICT (sha256) DO NOTHING
+            """, (sha256, description, model))
 
     def contains(self, channel_id: int, attachment_id: int) -> bool:
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db:

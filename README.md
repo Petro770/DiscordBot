@@ -285,6 +285,26 @@ Ominaisuuksia voi säätää `.env`-tiedostossa. `ENABLE_SOUNDCLOUD=false` poist
 
 Botin tunnus, käyttäjäasetukset, viestiseuranta ja lokit tallentuvat paikallisesti. `.gitignore` rajaa ne versionhallinnan ulkopuolelle.
 
+## Indeksoitujen kuvien AI-kuvaukset
+
+Aseta `ENABLE_ATTACHMENT_IMAGE_INTERPRETATION=true` tiedostoon `.env` ja
+käynnistä botti uudelleen. Botti käy läpi sekä entuudestaan indeksoituja että
+uusia kuvia indeksointiin määritetyiltä kanavilta. Se hakee alkuperäisen kuvan
+Discordista ja lähettää esikäsitellyn version sille `OLLAMA_HOSTS`-asetuksen
+palvelimelle, jolla on kuvia tukeva paikallinen malli. Mallin valintaan vaikuttavat `OLLAMA_MODELS`
+ja `OLLAMA_VISION_PRIORITY`. Discordin AI-keskusteluista vastaavan
+`ENABLE_OLLAMA`-asetuksen voi määrittää erikseen.
+
+Taustatyö käsittelee kerrallaan yhden staattisen JPEG-, PNG- tai WebP-kuvan.
+Jos alkuperäinen liite on yli 8 Mt tai kuvan pisin sivu ylittää 1 536 pikseliä,
+botti sovittaa kuvan enintään 1 536 × 1 536 pikseliin kuvasuhteen säilyttäen
+ja pakkaa sen JPEG-muotoon ennen mallipyyntöä. Suomenkielinen kuvaus, mallin nimi ja
+tulkinta-aika tallentuvat tiedoston `Channels/attachments.sqlite3` tauluun
+`image_interpretations`. Tulkinta tallentuu kerran kutakin SHA-256-tiivistettä
+kohti, joten täsmälleen samat kuvat jakavat kuvauksen. Kuvaukset jäävät
+tietokantaan. Tilapäisen virheen jälkeen kuva voidaan tulkita uudella
+kierroksella, jos lähdeviesti ja liite ovat edelleen saatavilla.
+
 ## Kanavan liitteiden indeksointi
 
 Botti indeksoi uudet liitteet oletuksena `TARGET_CHANNEL_ID`-kanavalta.
@@ -325,10 +345,18 @@ samankaltaisuuspiste on oletuksena vähintään 90 %. Pisteessä pHashin paino o
 uudelleen asetuksen muuttamisen jälkeen. Täsmälliset SHA-256-osumat eivät riipu
 samankaltaisuusrajasta. `/duplikaatit`-haun kuvavertailun raja on 90 %.
 
-- `/indeksoi` lukee nykyisen kanavan historiaa enintään 1 000 viestiä kerrallaan.
-  Komento vaatii käyttäjältä **Manage Messages** -oikeuden. Jos historiaa on vielä
-  jäljellä, paina **Jatka indeksointia**. Painike on käytettävissä 10 minuuttia.
-  Voit aina jatkaa myös uudella `/indeksoi`-komennolla, sillä edistyminen tallentuu kanavittain.
+Botti käy määritettyjen kanavien viestihistoriaa läpi taustalla heti
+käynnistyttyään. Se käsittelee vanhimmat viestit ensin, enintään 1 000 viestiä
+kanavaa kohti kierroksella. Eteneminen tallentuu kanavittain SQLiteen, joten
+indeksointi jatkuu tallennetusta kohdasta myös uudelleenkäynnistyksen jälkeen.
+Kun historia on ajan tasalla, botti tarkistaa sen minuutin välein ja löytää
+myös käyttökatkon aikana lähetettyjä liitteitä. Taustatarkistus käsittelee
+vähintään minuutin ikäisiä viestejä. Botti tarvitsee kanavan katselu- ja
+viestihistorian lukuoikeuden.
+
+- `/indeksoi` pyytää taustatarkistusta tai kertoo, että nykyistä kanavaa
+  käsitellään parhaillaan. Komento vaatii **Manage Messages** -oikeuden ja
+  viestihistorian lukuoikeuden.
 - `/duplikaatit tiedosto:<liite>` etsii nykyisen kanavan indeksistä ja näyttää
   käyttäjälle linkit enintään kymmeneen viestiin. Täsmälliset SHA-256-osumat
   näytetään ensin ja visuaaliset pHash- ja värikarttaosumat mahdollisina kopioina.
