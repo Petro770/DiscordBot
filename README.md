@@ -65,6 +65,17 @@ hallintapaneelin päivitystarkistus hyväksyy haaran. Python 3.10–3.13:
 
 Python 3.14: käytä samassa komennossa pakettimääritystä `PySide6>=6.10.1,<6.12`.
 
+FFmpeg alustetaan vasta medialatauksessa. Jos Windows estää
+`static_ffmpeg`-paketin kirjoituksen `Program Files` -hakemistoon, käynnistä
+projekti sen omasta `.venv`-ympäristöstä yllä olevilla skripteillä tai lisää
+samaan hakemistoon asennetut `ffmpeg.exe` ja `ffprobe.exe` bottikoneen
+PATHiin. FFmpeg-virhe keskeyttää kyseisen latauksen ja antaa selkeän
+virheilmoituksen.
+
+Päivityksen jälkeen vanha hallintapaneeli suljetaan ja uusi avataan.
+Ikkunan rastista sulkeminen piilottaa paneelin ilmoitusalueelle. Valitse
+ilmoitusalueen valikosta **Poistu**, kun haluat lopettaa sovelluksen.
+
 ## Asetusten tarkastelu
 
 Pääikkunan ylävalikon **Asetukset…** näyttää käytössä olevat asetukset ja
@@ -79,6 +90,10 @@ näytetään protokolla, palvelin ja portti. Käynnistyksen jälkeen muuttuneet
 uudelleenkäynnistystä vaativiksi.
 
 ## Päivittäminen hallintapaneelista
+
+Ikkunan alareunan tilapalkissa näkyvät nykyinen Git-haara ja botin versio.
+Valikkorivin **Sulje** pysäyttää botin ja sulkee hallintapaneelin. Ikkunan
+X-painike siirtää paneelin ilmoitusalueelle.
 
 Avaa hallintapaneeli ja paina **Tarkista versio…**. Paneeli hakee
 `origin`-etävaraston haarat ja näyttää nykyisen haaran sekä commitin. Haarakorteissa
@@ -156,8 +171,10 @@ kahdeksalta`.
 Vapaat Ollama-palvelimet käsittelevät kysymyksiä rinnakkain, enintään yksi
 kysymys palvelinta kohti. Saman Discord-ketjun, yksityisviestikeskustelun tai vastausketjun
 vuorot käsitellään peräkkäin. Jatka tavallisella palvelinkanavalla
-keskustelua vastaamalla ketjun viestiin ja mainitsemalla botti. Uusi
-itsenäinen maininta aloittaa oman keskustelun. Botti voi pitää
+keskustelua vastaamalla ketjun viestiin ja mainitsemalla botti. Itsenäinen maininta jatkaa kanavan viimeisintä AI-keskustelua, jos
+sen edellinen onnistunut vuoro oli samalta kirjoittajalta alle kymmenen minuuttia sitten.
+Muut itsenäiset maininnat aloittavat uuden keskustelun. Erillinen Discord-vastaus
+seuraa aina kohdeviestinsä ketjua. Botti voi pitää
 käsittelypaikkojen lisäksi enintään 20 viestiä jonossa tai odottamassa omaa
 vastausvuoroaan. Täyden jonon merkkinä botti reagoi uuteen viestiin 🚫.
 Kokonaisaika alkaa viestin päästessä käsittelyyn. Botin koneen pitää päästä
@@ -169,11 +186,22 @@ Jos Ollama kuuntelee vain paikallisia yhteyksiä, määritä palvelimella
 
 Botti hakee oletuksena enintään 12 taustaviestiä Discord-ketjusta,
 yksityisviestikeskustelusta tai tavallisen kanavan viestin vastausketjusta.
+Itsenäinen kanavamaininta saa taustaa saman kanavan edeltävistä viesteistä.
 Muistissa olevat AI-vuorot välitetään mallille käyttäjän ja avustajan
 viesteinä. Muisti säilyttää näyttönimet ja poistaa samojen vuorojen
-kaksoiskappaleet Discord-taustasta. Aseta `OLLAMA_RECENT_MESSAGES=0`,
+kaksoiskappaleet Discord-taustasta. Botin päivitysilmoitukset ja Ollaman
+vakiovirheviestit suodatetaan taustasta. Taustatekstin enimmäismäärä on
+1 200 merkkiä, ja nykyinen pyyntö annetaan mallille syötteen lopussa. Aseta `OLLAMA_RECENT_MESSAGES=0`,
 jos haluat käyttää vain botin omia AI-vuoroja. Asetuksen vaihteluväli on 0–30.
 Haku käyttää botin viestihistorian lukuoikeutta.
+
+Qwen3:n tekstichat pyytää Ollamaa vastaamaan ilman erillistä
+päättelyvaihetta. Jos vastaus alkaa pitkällä, lähes sellaisenaan
+toistetulla aiemmalla botin vastauksella, botti hylkää sen ja käyttää
+nykyistä mallien varajärjestystä.
+
+Mallin lisäämät vastausotsikot, sellaisenaan toistunut pitkä vastauskappale
+ja irrallinen tyylipohjan esimerkkirivi siivotaan ennen lähetystä ja muistamista.
 
 ### AI-keskustelujen seuranta
 
@@ -222,13 +250,15 @@ Keskustelumuistiin voi jäädä katkelma botin tekstivastauksesta.
 
 `OLLAMA_CHAT_PRIORITY` ja `OLLAMA_VISION_PRIORITY` ovat erilliset, pilkulla
 erotetut listat tarkoista mallinimistä. Botti kokeilee käynnissä olevan
-tekstikeskustelun palvelin–malliparia ensin. Sen jälkeen se kokeilee
+tekstikeskustelun palvelin–malliparia ensin. Uuden keskustelun ensimmäinen
+valinta on saman kanavan viimeksi onnistunut tekstimalli samalla palvelimella. Sen jälkeen se kokeilee
 prioriteettilistan ensimmäistä mallia sallituilla palvelimilla ennen
 listan seuraavaa mallia. Jos lista on tyhjä tai yksikään sen malleista
 ei vastaa, tavallinen mallihaku jatkuu jäljellä olevan aikarajan puitteissa.
 
 `OLLAMA_MODELS`-kokeilulista, `!malli`-poissulut ja kuvatukirajaus pätevät
-myös prioriteettilistoihin. Asetusten muutokset tulevat voimaan botin
+myös prioriteettilistoihin. Prioriteettilistan oma `!malli` sulkee mallin pois
+kyseisen pyyntötyypin kaikista yrityksistä, myös automaattihausta. Asetusten muutokset tulevat voimaan botin
 uudelleenkäynnistyksessä.
 
 ### Ollaman aikarajat

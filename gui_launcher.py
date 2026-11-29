@@ -127,6 +127,7 @@ class BotManagerApp(QMainWindow):
 
     def __init__(self):
         super().__init__()
+        self._quitting = False
         self.setWindowTitle("Bot-Hallintapaneeli")
         self.setGeometry(100, 100, 500, 350)
         self._git_update = GitUpdate(PROJECT_DIR)
@@ -180,6 +181,16 @@ class BotManagerApp(QMainWindow):
 
     def setup_ui(self):
         self.menuBar().addAction("Asetukset…", self._show_settings)
+        self.menuBar().addAction("Sulje", self.quit_application)
+        try:
+            branch, commit = self._git_update.current()
+            revision = branch or f"irrallinen HEAD ({commit})"
+        except UpdateError:
+            revision = "ei saatavilla"
+        version_label = QLabel()
+        version_label.setTextFormat(Qt.TextFormat.PlainText)
+        version_label.setText(f"Haara: {revision}  |  Versio: {config.BOT_VERSION}")
+        self.statusBar().addPermanentWidget(version_label)
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
@@ -338,7 +349,9 @@ class BotManagerApp(QMainWindow):
         restart.setArguments(arguments)
         restart.setWorkingDirectory(str(PROJECT_DIR))
         restart.setProcessEnvironment(environment)
-        started, _ = restart.startDetached()
+        # PySide6's instance overload can return a bool without a child PID.
+        result = restart.startDetached()
+        started = result[0] if isinstance(result, tuple) else result
         if not started:
             raise UpdateError("Päivitys tehtiin, mutta hallintapaneelin uudelleenkäynnistys epäonnistui. Avaa se uudelleen.")
         self.quit_application()
@@ -531,6 +544,9 @@ class BotManagerApp(QMainWindow):
                 self.raise_()
 
     def closeEvent(self, event):
+        if self._quitting:
+            event.accept()
+            return
         event.ignore()
         self.hide()
         self.tray_icon.showMessage(
@@ -541,6 +557,9 @@ class BotManagerApp(QMainWindow):
         )
 
     def quit_application(self):
+        if self._quitting:
+            return
+        self._quitting = True
         if self._version_check.state() != QProcess.ProcessState.NotRunning:
             self._version_check.blockSignals(True)
             self._version_check.kill()
@@ -553,7 +572,8 @@ class BotManagerApp(QMainWindow):
         self._append_log("Sovellus lopetetaan.")
         self.stop_bot_service()
         self.tray_icon.hide()
-        QApplication.quit()
+        self.close()
+        QApplication.exit(0)
 
 def main():
     # GUI-versio: EI konsolilokia. Loki kirjoitetaan vain tiedostoon ja GUI:hin.
