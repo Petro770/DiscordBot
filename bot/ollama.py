@@ -26,8 +26,13 @@ _IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 _IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 _MAX_IMAGE_BYTES = 8 * 1024 * 1024
 _INDEXED_IMAGE_MAX_SIDE = 1536
-_IMAGE_INTENT_TIMEOUT = 12
 _PERSON_MENTION = re.compile(r"<@!?([0-9]{1,20})>")
+_IMAGE_POST_QUESTION = re.compile(
+    r"onko\s+<@!?([1-9][0-9]{0,18})>\s+(?:postannut|lähettänyt|jakanut|julkaissut)\s+"
+    r"(?:(?:tänne|täällä)\s+)?(meemejä|kuvia|valokuvia|kuvakaappauksia)\s*[?.!]*",
+    re.IGNORECASE,
+)
+_IMAGE_POST_TERMS = {"meemejä": ("meem",), "kuvia": (), "valokuvia": ("valokuv",), "kuvakaappauksia": ("kuvakaapp",)}
 _IMAGE_INTENT_SYSTEM = """
 Luokittele viestin tarkoitus. image_history tarkoittaa pyyntöä löytää tai kuvailla henkilön aiemmin
 julkaisemia kuvia, valokuvia, kuvakaappauksia tai meemejä. Tavallinen jutustelu, nykyisen liitteen
@@ -177,6 +182,7 @@ async def _generate_on_host(
     hosts: OllamaHosts, host: str, prompt: str, system_prompt: str, image: str | None,
     message_id: Optional[int], models_override: tuple[str, ...] | None,
     history: list[dict[str, str]], visited: set[str], excluded: frozenset[str],
+    *, allow_vision_text: bool = False, json_response: bool = False,
 ) -> tuple[str | None, str | None, int]:
     models = models_override or config.OLLAMA_MODELS
     if not models:
@@ -226,7 +232,7 @@ async def _generate_on_host(
                 host, model, message_id, image is not None,
             )
             trace("model_capabilities_unknown", message_id, host=host, model=model)
-        if kind in {"remote", "missing", "unavailable"} or (image is not None and kind != "vision") or (image is None and kind == "vision"):
+        if kind in {"remote", "missing", "unavailable"} or (image is not None and kind != "vision") or (image is None and kind == "vision" and not allow_vision_text):
             log.info("Ollama %s / %s: ohitettu | mallityyppi=%s | kuvapyyntö=%s",
                      host, model, kind, image is not None)
             trace("model_skipped", message_id, host=host, model=model, model_kind=kind,
@@ -238,6 +244,8 @@ async def _generate_on_host(
         # Qwen3 can spend the entire reply budget on reasoning in casual chat.
         model_family = model.rsplit("/", 1)[-1].split(":", 1)[0].casefold()
         request_options = {"think": False} if image is None and model_family == "qwen3" else {}
+        if json_response:
+            request_options["format"] = "json"
         trace("model_attempt", message_id, host=host, model=model, **request_options)
         try:
             async with session.post(
@@ -251,7 +259,7 @@ async def _generate_on_host(
                     ],
                     **request_options,
                     "stream": False,
-                    "options": {"num_predict": 500},
+                    "options": {"num_predict": 96 if json_response else 500},
                 },
                 allow_redirects=False,
             ) as response:
@@ -320,6 +328,7 @@ async def _generate(
     prompt: str, system_prompt: str, hosts: OllamaHosts, image: str | None = None, *,
     message_id: Optional[int] = None, preferred: tuple[str, str] | None = None,
     history: list[dict[str, str]] | None = None,
+    allow_vision_text: bool = False, json_response: bool = False,
 ) -> tuple[str, tuple[str, str]] | None:
     timeout = aiohttp.ClientTimeout(
         total=config.OLLAMA_MODEL_TIMEOUT_SECONDS,
@@ -330,6 +339,8 @@ async def _generate(
         log.warning("Ollama: yhtään palvelinta ei ole määritetty | viesti=%s", message_id)
 
     priority = config.OLLAMA_VISION_PRIORITY if image is not None else config.OLLAMA_CHAT_PRIORITY
+    if allow_vision_text:
+        priority = tuple(dict.fromkeys((*priority, *config.OLLAMA_VISION_PRIORITY)))
     excluded = config.OLLAMA_EXCLUDED_MODELS | (config.OLLAMA_CHAT_EXCLUDED if image is None else config.OLLAMA_VISION_EXCLUDED)
     phases: list[tuple[tuple[str, ...], tuple[str, ...] | None]] = []
     if preferred and preferred[0] in hosts.hosts:
@@ -355,6 +366,7 @@ async def _generate(
                     answer, model, host_attempts = await _generate_on_host(
                         session, discovery_timeout, hosts, host, prompt, system_prompt, image,
                         message_id, models, history or [], visited[host], excluded,
+                        allow_vision_text=allow_vision_text, json_response=json_response,
                     )
                     attempts += host_attempts
                     if answer and model:
@@ -586,6 +598,10 @@ class OllamaReplies:
                 finish_turn()
 
     async def _classify_image_intent(self, prompt: str, message_id: int) -> tuple[int, tuple[str, ...]] | None:
+        direct = _IMAGE_POST_QUESTION.fullmatch(prompt)
+        if direct and int(direct[1]) < 2**63:
+            trace("intent_image_history", message_id)
+            return int(direct[1]), _IMAGE_POST_TERMS[direct[2].casefold()]
         mentions = set(_PERSON_MENTION.findall(prompt))
         if len(mentions) != 1:
             return None
@@ -596,12 +612,13 @@ class OllamaReplies:
         trace("intent_check", message_id)
         try:
             result = await asyncio.wait_for(
-                _generate(text, _IMAGE_INTENT_SYSTEM, self._hosts, message_id=message_id),
-                timeout=min(_IMAGE_INTENT_TIMEOUT, config.OLLAMA_TOTAL_TIMEOUT_SECONDS),
+                _generate(text, _IMAGE_INTENT_SYSTEM, self._hosts, message_id=message_id,
+                          allow_vision_text=True, json_response=True),
+                timeout=min(config.OLLAMA_INTENT_TIMEOUT_SECONDS, config.OLLAMA_TOTAL_TIMEOUT_SECONDS),
             )
             intent = json.loads(result[0]) if result else None
-        except (asyncio.TimeoutError, json.JSONDecodeError):
-            trace("intent_fallback", message_id)
+        except (asyncio.TimeoutError, json.JSONDecodeError) as exc:
+            trace("intent_fallback", message_id, reason=type(exc).__name__)
             return None
         if not isinstance(intent, dict) or intent.get("action") != "image_history":
             return None
@@ -657,7 +674,7 @@ class OllamaReplies:
         try:
             async with message.channel.typing():
                 result = await asyncio.wait_for(
-                    _generate(context, system, self._hosts, message_id=message.id),
+                    _generate(context, system, self._hosts, message_id=message.id, allow_vision_text=True),
                     timeout=config.OLLAMA_TOTAL_TIMEOUT_SECONDS,
                 )
         except asyncio.TimeoutError:

@@ -351,7 +351,10 @@ Aseta `ENABLE_OLLAMA_INTENT_ROUTING=true` tiedostoon `.env` ja käynnistä botti
 uudelleen, jos haluat tunnistaa myös vapaamuotoisia kuvahistoriapyyntöjä,
 kuten `@Botti onko @Henkilö postannut tänne meemejä?`. Tulkki käyttää
 viestissä olevaa yhtä henkilömainintaa ja hakee mahdollisia hakusanoja valmiista
-kuvauksista. Suora kysymysmuoto toimii ilman ylimääräistä mallikutsua.
+kuvauksista. Yllä oleva meemikysymys ja vastaavat suorat muodot toimivat
+ilman erillistä tulkintakutsua. Vapaamuotoiseen tulkintaan voi käyttää myös
+kuvamallia tekstisyötteellä. Tulkin aikarajaa voi säätää asetuksella
+`OLLAMA_INTENT_TIMEOUT_SECONDS` (oletus 30 sekuntia).
 Jos tulkinta epäonnistuu, viesti jatkuu tavallisena Ollama-keskusteluna.
 
 ## Kanavan liitteiden indeksointi

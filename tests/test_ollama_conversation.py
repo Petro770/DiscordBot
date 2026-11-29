@@ -114,10 +114,15 @@ class OllamaConversationTests(unittest.IsolatedAsyncioTestCase):
 
         replies = OllamaReplies()
         with patch("bot.ollama._generate", new_callable=AsyncMock) as generate:
+            self.assertEqual(await replies._classify_image_intent("Onko <@42> postannut tänne meemejä?", 5),
+                             (42, ("meem",)))
+            generate.assert_not_awaited()
             generate.return_value = ('{"action":"image_history","terms":["meem"]}', ("host", "model"))
-            self.assertEqual(await replies._classify_image_intent("Onko <@42> postannut meemejä?", 5),
+            self.assertEqual(await replies._classify_image_intent("Löytyykö <@42> vanhoja meemipostauksia?", 5),
                              (42, ("meem",)))
             self.assertIn("HENKILÖ", generate.await_args.args[0])
+            self.assertTrue(generate.await_args.kwargs["allow_vision_text"])
+            self.assertTrue(generate.await_args.kwargs["json_response"])
             self.assertNotIn("<@42>", generate.await_args.args[0])
             self.assertIsNone(await replies._classify_image_intent("Mitä <@42> ja <@43> postasivat?", 6))
             generate.assert_awaited_once()
@@ -143,6 +148,15 @@ class OllamaConversationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result, (description, "gemma3:4b", 1))
         session.post.assert_called_once()
+
+        session.post.reset_mock()
+        result = await _generate_on_host(
+            session, None, hosts, "http://localhost:11434", "Luokittele pyyntö.",
+            "Palauta JSON.", None, 1, ("gemma3:4b",), [], set(), frozenset(),
+            allow_vision_text=True, json_response=True,
+        )
+        self.assertEqual(result, (description, "gemma3:4b", 1))
+        self.assertEqual(session.post.call_args.kwargs["json"]["format"], "json")
 
     def test_wrapped_duplicate_and_summary_echo(self):
         from bot.ollama import _repeats_previous_answer
