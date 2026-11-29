@@ -14,6 +14,7 @@ from discord import app_commands
 
 import config
 from bot.ollama import OllamaHosts, interpret_attachment_image, supports_attachment_interpretation
+from bot.ollama_trace import monitor_attachments, trace
 from core.attachment_index import AttachmentIndex, Fingerprint, Match, RepostStats, fingerprint
 from core.logging import log
 from user.settings import DEFAULTS, WARNING_MODE_LABELS, get_user_entry, set_setting
@@ -379,6 +380,7 @@ class ChannelAttachments:
         while True:
             await self.bot.wait_until_ready()
             delay = 1
+            request_id = None
             try:
                 candidate = await asyncio.to_thread(self.index.next_image_to_interpret, self.channels, after_row)
                 if candidate is None:
@@ -386,6 +388,9 @@ class ChannelAttachments:
                     delay = HISTORY_POLL_SECONDS
                 else:
                     after_row, channel_id, message_id, attachment_id, digest = candidate
+                    request_id = attachment_id
+                    trace("image_index_input", request_id, channel_id=channel_id,
+                          source_message_id=message_id, private=False)
                     channel = self.bot.get_channel(channel_id)
                     if channel is None:
                         channel = await self.bot.fetch_channel(channel_id)
@@ -393,19 +398,36 @@ class ChannelAttachments:
                         message = await channel.fetch_message(message_id)
                         attachment = next((a for a in message.attachments if a.id == attachment_id), None)
                         if attachment is not None and supports_attachment_interpretation(attachment):
+                            monitor_attachments(request_id, (attachment,))
                             result = await interpret_attachment_image(attachment, hosts)
                             if result is None:
+                                trace("failed", request_id, reason="Kuvausta ei saatu")
                                 delay = HISTORY_POLL_SECONDS
                             else:
                                 description, model = result
                                 await asyncio.to_thread(self.index.save_image_interpretation, digest, description, model)
+                                trace("image_index_saved", request_id, model=model)
                                 log.info("Kuvatulkinta tallennettu | liite=%s | malli=%s", attachment_id, model)
+                        else:
+                            trace("image_index_skipped", request_id, reason="Liite puuttuu tai muotoa ei tueta")
+                    else:
+                        trace("image_index_skipped", request_id, reason="Kanavaa ei voi lukea")
+            except asyncio.CancelledError:
+                if request_id is not None:
+                    trace("cancelled", request_id)
+                raise
             except discord.NotFound:
+                if request_id is not None:
+                    trace("image_index_skipped", request_id, reason="Lähde poistettu")
                 log.debug("Kuvatulkinnan lähdeviesti tai liite ei ole saatavilla")
-            except (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError):
+            except (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                if request_id is not None:
+                    trace("failed", request_id, error=type(exc).__name__, status=getattr(exc, "status", None))
                 log.warning("Kuvatulkinnan lähteen haku tai mallipyyntö epäonnistui", exc_info=True)
                 delay = HISTORY_POLL_SECONDS
-            except Exception:
+            except Exception as exc:
+                if request_id is not None:
+                    trace("failed", request_id, error=type(exc).__name__)
                 log.exception("Kuvatulkinnan taustatyö epäonnistui")
                 delay = HISTORY_POLL_SECONDS
             await asyncio.sleep(delay)

@@ -33,6 +33,19 @@ def setup_trace():
     log.info("Ollama: jäljitysloki käytössä | tiedosto=%s", path)
 
 
+def monitor_attachments(request_id, attachments, *, preview=None):
+    if not monitor_log.handlers:
+        return
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event": "attachments",
+        "message_id": request_id,
+        "attachments": [{"name": item.filename, "url": item.url, "size": item.size} for item in attachments],
+        "preview": preview,
+    }
+    monitor_log.info("attachments", extra={"ollama_event": entry})
+
+
 def trace(event: str, message_id: Optional[int], **fields):
     if not (_trace.handlers or monitor_log.handlers):
         return

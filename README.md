@@ -317,6 +317,11 @@ Botin tunnus, käyttäjäasetukset, viestiseuranta ja lokit tallentuvat paikalli
 
 ## Indeksoitujen kuvien AI-kuvaukset
 
+Hallintapaneelin **AI-keskustelut…**-ikkunassa **Kuvatulkinta** näyttää
+taustatyön vaiheet, malliyritykset ja tallennuksen. **Liitteet**-välilehdeltä
+voi avata valitun AI-pyynnön liitteet. Botin käsittelemästä kuvasta näytetään
+myös pienoiskuva, kun kuvan lataus onnistuu.
+
 Aseta `ENABLE_ATTACHMENT_IMAGE_INTERPRETATION=true` tiedostoon `.env` ja
 käynnistä botti uudelleen. Botti käy läpi sekä entuudestaan indeksoituja että
 uusia kuvia indeksointiin määritetyiltä kanavilta. Se hakee alkuperäisen kuvan
