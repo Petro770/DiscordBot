@@ -72,6 +72,8 @@ class _MonitorHandler(logging.Handler):
 def _label(event):
     if event["event"] == "image_history_search":
         label = f'Henkilön kuvattuja liitteitä {event["described_count"]}'
+        if "unique_count" in event:
+            label += f', eri kuvia {event["unique_count"]}'
         if event["keyword_count"] is None:
             return label
         terms = ", ".join(event.get("search_terms", ()))
@@ -81,7 +83,8 @@ def _label(event):
         return f'Ollama arvioi kuvausten sopivuutta aiheeseen ({event["candidate_count"]} kpl)'
     if event["event"] == "image_history_selected":
         methods = {"random": "satunnainen esimerkki", "keyword": "hakusana", "semantic": "kuvauksen merkitys"}
-        return f'Kuva löytyi ({methods[event["match_type"]]})'
+        label = f'Kuva löytyi ({methods[event["match_type"]]})'
+        return f"{label} · Sama kuva kuin edellisessä vastauksessa" if event.get("repeated") else label
     if event["event"] == "models_exhausted":
         if event["has_image"] and not event["attempts"]:
             return "Kuvamallia ei löytynyt"

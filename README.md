@@ -344,7 +344,10 @@ Kun Ollama-vastaukset ovat käytössä, voit kysyä indeksoidulla kanavalla
 `@Botti minkälaisia kuvia @Henkilö on lähettänyt?`. Käytä Discord-mainintaa
 henkilön valintaan. Botti hakee satunnaisen valmiin kuvauksen saman kanavan
 liitteistä, vastaa omalla persoonallaan ja keskustelun sävyllä sekä linkittää
-alkuperäiseen viestiin.
+alkuperäiseen viestiin. Saman tiedoston kopiot osallistuvat arvontaan yhtenä kuvana.
+Botti muistaa kanavan ja lähettäjän edellisen Discordiin lähetetyn kuvan myös
+uudelleenkäynnistyksen jälkeen. Se kokeilee ensin muita sopivia kuvia. Yhden osuman voi
+saada uudelleen. Jos viestissä on useita liitteitä, vastauksessa on myös linkki valittuun kuvaan.
 Jos tekstimalli ei vastaa, botti näyttää tallennetun kuvauksen ja linkin.
 
 Aseta `ENABLE_OLLAMA_INTENT_ROUTING=true` tiedostoon `.env` ja käynnistä botti
@@ -352,13 +355,14 @@ uudelleen, jos haluat tunnistaa myös vapaamuotoisia kuvahistoriapyyntöjä,
 kuten `@Botti missä on @Henkilö meemit?`. Botti käyttää viestin henkilömainintaa
 lähettäjän valintaan ja etsii tulkin hakusanoja kyseisen henkilön valmiista
 kuvauksista ja tiedostonimistä tällä kanavalla. Jos saatavilla olevaa suoraa osumaa
-ei löydy, Ollama arvioi enintään kahdeksan kuvauksen sopivuuden kysymykseen.
+ei löydy muista kuvista, Ollama arvioi enintään kahdeksan muun kuvauksen sopivuuden
+kysymykseen. Tarvittaessa botti tarkistaa vielä edellisen kuvan.
 Meemihaussa esimerkiksi vitsiä tai kuvatekstiä kuvaavat liitteet pääsevät ensin
 arvioitaviksi. Näin jo tallennettu kuvaus voi löytyä ilman sanaa `meemi`.
 Botti tarkistaa alkuperäisen viestin ja liitteen ennen kuvauksen käyttöä.
 Jos aiheosumaa ei löydy, vastaus kertoo, kuinka monta kuvausta tarkistettiin.
-AI-keskustelut-näkymä näyttää lähettäjän kuvattujen liitteiden ja
-hakusanaosumien määrät sekä sen, miten linkitetty kuva löytyi.
+AI-keskustelut-näkymä näyttää lähettäjän kuvattujen liitteiden, eri kuvien ja
+hakusanaosumien määrät sekä sen, miten linkitetty kuva löytyi ja toistuiko edellinen kuva.
 
 Muoto `@Botti onko @Henkilö postannut tänne meemejä?` ja vastaavat suorat muodot toimivat
 ilman erillistä tulkintakutsua. Vapaamuotoiseen tulkintaan voi käyttää myös

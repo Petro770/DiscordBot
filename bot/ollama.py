@@ -4,11 +4,13 @@ import asyncio
 import json
 from base64 import b64encode
 import re
+import sqlite3
 from contextlib import AsyncExitStack, asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryFile
 from time import monotonic
+from weakref import WeakValueDictionary
 
 import aiohttp
 import discord
@@ -18,7 +20,7 @@ import config
 from bot.ollama_people import PEOPLE_INSTRUCTIONS, conversation_scope, echoes_internal_context, is_update_notice, prepare_people, render_people
 from bot.ollama_style import STYLE_INSTRUCTIONS, SessionMemory, clean_chat_text, split_style, strip_repeat_greeting
 from bot.ollama_trace import monitor_attachments, monitor_log, setup_trace, trace
-from core.attachment_index import AttachmentIndex
+from core.attachment_index import AttachmentIndex, HistoryImage
 from core.logging import log
 
 
@@ -495,6 +497,7 @@ class OllamaReplies:
         self._workers = asyncio.Semaphore(max(1, len(self._hosts.hosts)))
         self._pending = 0
         self._reply_tails: dict[tuple[int, int | None], asyncio.Future] = {}
+        self._image_history_locks: WeakValueDictionary[tuple[int, int], asyncio.Lock] = WeakValueDictionary()
         self._memory = SessionMemory()
         self._system_prompt = "\n\n".join((_system_prompt(), PEOPLE_INSTRUCTIONS, STYLE_INSTRUCTIONS))
 
@@ -576,12 +579,9 @@ class OllamaReplies:
                     image_intent = await self._classify_image_intent(prompt, message.id)
             if image_intent is not None:
                 author_id, terms = image_intent
-                trace("waiting_worker", message.id)
-                async with self._workers, _typing_indicator(message.channel):
-                    answer, outcome = await self._answer_image_history(
-                        message, author_id, scope, terms=terms, question=prompt,
-                    )
-            elif images and image is None:
+                await self._reply_image_history(message, author_id, scope, terms, prompt)
+                return
+            if images and image is None:
                 log.warning(
                     "Ollama: kuvaliitteet ylittävät kokorajan | viesti=%s | kuvia=%s | raja=%s tavua",
                     message.id, len(images), _MAX_IMAGE_BYTES,
@@ -653,66 +653,112 @@ class OllamaReplies:
         trace("intent_image_history", message_id)
         return author_id, tuple(term.strip() for term in terms)
 
+    async def _reply_image_history(self, message, author_id, scope, terms, question):
+        # Different conversations can ask for the same author's next image at once.
+        lock = self._image_history_locks.setdefault((message.channel.id, author_id), asyncio.Lock())
+        trace("waiting_worker", message.id)
+        async with lock:
+            async with self._workers, _typing_indicator(message.channel):
+                answer, outcome, digest = await self._answer_image_history(
+                    message, author_id, scope, terms=terms, question=question,
+                )
+            sent = await self._reply(message, answer)
+            if sent and digest is not None:
+                try:
+                    await asyncio.to_thread(
+                        self._attachment_index.record_image_reply, message.channel.id, author_id, digest, sent.id,
+                    )
+                except sqlite3.Error:
+                    log.exception("Kuvahaun viimeisintä vastausta ei saatu tallennettua | viesti=%s", message.id)
+        trace("finished", message.id, outcome=outcome if sent else "send_error")
+
     async def _answer_image_history(
         self, message: discord.Message, author_id: int, scope: tuple[int, int | None],
         *, terms: tuple[str, ...] = (), question: str = "Minkälaisia kuvia henkilö on lähettänyt?",
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, bytes | None]:
         if (self._attachment_index is None or message.guild is None
                 or message.channel.id not in config.ATTACHMENT_INDEX_CHANNEL_IDS):
-            return "Kuvahistoriaa voi kysyä kanavalla, jonka liiteindeksointi on käytössä.", "fallback"
+            return "Kuvahistoriaa voi kysyä kanavalla, jonka liiteindeksointi on käytössä.", "fallback", None
         if not message.channel.permissions_for(message.author).read_message_history:
-            return "Kuvahistorian kysely vaatii kanavan viestihistorian lukuoikeuden.", "fallback"
+            return "Kuvahistorian kysely vaatii kanavan viestihistorian lukuoikeuden.", "fallback", None
         sample = await asyncio.to_thread(
             self._attachment_index.image_history_sample, message.channel.id, author_id, terms,
         )
         trace("image_history_search", message.id, channel_id=message.channel.id, author_id=author_id,
-              search_terms=list(terms), described_count=sample.described_count,
+              search_terms=list(terms), described_count=sample.described_count, unique_count=sample.unique_count,
               keyword_count=sample.keyword_count if terms else None)
         if not sample.described_count:
-            return "Tällä kanavalla ei ole vielä tallennettuja kuvauksia tämän henkilön kuvista.", "image_history_empty"
+            return "Tällä kanavalla ei ole vielä tallennettuja kuvauksia tämän henkilön kuvista.", "image_history_empty", None
 
         sources = {}
 
-        async def available(rows):
-            for message_id, attachment_id, description in rows:
-                if message_id not in sources:
-                    try:
-                        sources[message_id] = await message.channel.fetch_message(message_id)
-                    except discord.NotFound:
-                        sources[message_id] = None
-                source = sources[message_id]
-                if source is not None and source.author.id == author_id:
+        async def available(images, previous):
+            for image in images:
+                if image.previous != previous:
+                    continue
+                for message_id, attachment_id in image.sources:
+                    if message_id not in sources:
+                        try:
+                            sources[message_id] = await message.channel.fetch_message(message_id)
+                        except discord.NotFound:
+                            sources[message_id] = None
+                    source = sources[message_id]
+                    if source is None or source.author.id != author_id:
+                        continue
                     attachment = discord.utils.get(source.attachments, id=attachment_id)
                     if attachment is not None:
-                        yield source, attachment.filename, description
+                        yield source, attachment, image
+                        break
 
         deadline = monotonic() + config.OLLAMA_TOTAL_TIMEOUT_SECONDS
         question = _PERSON_MENTION.sub("henkilö", question)
         match_type = "keyword" if terms else "random"
-        choices = []
+        selected = None
+        checked = 0
+        comparison_failed = False
         try:
-            selected = await anext(available(sample.keyword_hits if terms else sample.other_images), None)
-            if selected is None and terms:
-                choices = [item async for item in available(sample.other_images)]
+            for previous in (False, True):
+                direct = sample.keyword_hits if terms else sample.other_images
+                selected = await anext(available(direct, previous), None)
+                if (selected is None and not terms and not previous
+                        and sample.unique_count > len(sample.other_images)):
+                    # The first batch may contain only deleted posts. Try the remaining
+                    # distinct images before linking the previous one again.
+                    rest = await asyncio.to_thread(
+                        self._attachment_index.image_history_sample, message.channel.id, author_id,
+                        limit=sample.unique_count,
+                    )
+                    selected = await anext(available(rest.other_images, False), None)
+                if selected is not None:
+                    break
+                if not terms:
+                    continue
+                choices = [item async for item in available(sample.other_images, previous)]
+                if choices:
+                    checked += len(choices)
+                    trace("image_history_compare", message.id, candidate_count=len(choices))
+                    position = await self._match_image_descriptions(message.id, question, terms, choices, deadline)
+                    if position is None:
+                        comparison_failed = True
+                    elif position:
+                        selected = choices[position - 1]
+                        match_type = "semantic"
+                        break
         except discord.HTTPException:
             log.warning("Kuvahaun Discord-pyyntö epäonnistui | viesti=%s", message.id, exc_info=True)
-            return "En saanut tarkistettua kuvia Discordista.", "image_history_source_error"
-        if choices:
-            trace("image_history_compare", message.id, candidate_count=len(choices))
-            position = await self._match_image_descriptions(message.id, question, terms, choices, deadline)
-            if position is None:
-                return ("Löysin henkilöltä kuvauksia, mutta Ollama ei saanut tarkistettua niiden aihetta.",
-                        "image_history_model_error")
-            if position == 0:
-                return (f"Tarkistin tämän henkilön kuvia tältä kanavalta ({len(choices)}/{sample.described_count}). "
-                        "Tarkistetuista kuvauksista ei löytynyt pyydettyä aihetta.", "image_history_no_match")
-            selected = choices[position - 1]
-            match_type = "semantic"
+            return "En saanut tarkistettua kuvia Discordista.", "image_history_source_error", None
         if selected is None:
+            if comparison_failed:
+                return ("Löysin henkilöltä kuvauksia, mutta Ollama ei saanut tarkistettua niiden aihetta.",
+                        "image_history_model_error", None)
+            if checked:
+                return (f"Tarkistin tämän henkilön kuvia tältä kanavalta ({checked}/{sample.unique_count}). "
+                        "Tarkistetuista kuvauksista ei löytynyt pyydettyä aihetta.", "image_history_no_match", None)
             return ("Kuvauksia löytyi, mutta tarkistamani alkuperäiset viestit tai liitteet eivät ole enää saatavilla.",
-                    "image_history_source_error")
-        source, filename, description = selected
-        trace("image_history_selected", message.id, match_type=match_type, source_message_id=source.id)
+                    "image_history_source_error", None)
+        source, attachment, image = selected
+        trace("image_history_selected", message.id, match_type=match_type, source_message_id=source.id,
+              source_attachment_id=attachment.id, repeated=image.previous)
 
         system = self._system_prompt + (
             "\n\nVastaa suomeksi käyttäjän kuvahistoriakysymykseen. "
@@ -722,8 +768,8 @@ class OllamaReplies:
             "Vastaa yhdellä tai kahdella lauseella ilman linkkejä tai mainintoja."
         )
         context = self._memory.add_context(scope, json.dumps({
-            "kuvaus": description,
-            "tiedostonimi": filename,
+            "kuvaus": image.description,
+            "tiedostonimi": attachment.filename,
             "viesti": question,
         }, ensure_ascii=False))
         trace("model_input", message.id, system=system, user=context, has_image=False,
@@ -741,18 +787,20 @@ class OllamaReplies:
             answer = split_style(result[0])[0]
             trace("parsed_response", message.id, content=answer, text_target=result[1])
         else:
-            answer = description
+            answer = image.description
         reply = f"{answer[:850].rstrip()}\n\n[Alkuperäinen viesti](<{source.jump_url}>)"
-        return reply, "success" if result else "fallback"
+        if len(source.attachments) > 1:
+            reply += f" · [Valittu kuva](<{attachment.url}>)"
+        return reply, "success" if result else "fallback", image.sha256
 
     async def _match_image_descriptions(
         self, message_id: int, question: str, terms: tuple[str, ...],
-        choices: list[tuple[discord.Message, str, str]], deadline: float,
+        choices: list[tuple[discord.Message, discord.Attachment, HistoryImage]], deadline: float,
     ) -> int | None:
         prompt = json.dumps({
             "kysymys": question, "hakusanat": terms,
-            "ehdokkaat": [{"numero": n, "nimi": filename[:120], "kuvaus": description[:500]}
-                          for n, (_, filename, description) in enumerate(choices, 1)],
+            "ehdokkaat": [{"numero": n, "nimi": attachment.filename[:120], "kuvaus": image.description[:500]}
+                          for n, (_, attachment, image) in enumerate(choices, 1)],
         }, ensure_ascii=False)
         try:
             result = await asyncio.wait_for(

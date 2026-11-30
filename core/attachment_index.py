@@ -67,11 +67,20 @@ class RepostStats:
 
 
 @dataclass(frozen=True)
+class HistoryImage:
+    sha256: bytes
+    description: str
+    previous: bool
+    sources: list[tuple[int, int]]
+
+
+@dataclass(frozen=True)
 class ImageHistorySample:
     described_count: int
+    unique_count: int
     keyword_count: int
-    keyword_hits: list[tuple[int, int, str]]
-    other_images: list[tuple[int, int, str]]
+    keyword_hits: list[HistoryImage]
+    other_images: list[HistoryImage]
 
 
 class AttachmentIndex:
@@ -109,6 +118,13 @@ class AttachmentIndex:
                     description TEXT NOT NULL,
                     model TEXT NOT NULL,
                     interpreted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE TABLE IF NOT EXISTS image_history_last_reply (
+                    channel_id INTEGER NOT NULL,
+                    author_id INTEGER NOT NULL,
+                    sha256 BLOB NOT NULL,
+                    reply_id INTEGER NOT NULL,
+                    PRIMARY KEY (channel_id, author_id)
                 );
                 CREATE TABLE IF NOT EXISTS history_progress (
                     channel_id INTEGER PRIMARY KEY,
@@ -154,32 +170,58 @@ class AttachmentIndex:
             db.create_function("image_relevance", 2, relevance, deterministic=True)
             rows = db.execute("""
                 WITH scoped AS (
-                    SELECT a.message_id, a.attachment_id, i.description,
-                           CASE WHEN ? THEN image_relevance(i.description, a.filename) ELSE 0 END AS score
+                    SELECT a.sha256, a.message_id, a.attachment_id,
+                           CASE WHEN :filtered THEN image_relevance(i.description, a.filename) ELSE 0 END AS score
                     FROM attachments AS a
                     JOIN attachment_message_authors AS m USING (channel_id, message_id)
                     JOIN image_interpretations AS i USING (sha256)
-                    WHERE a.channel_id = ? AND m.author_id = ? AND a.phash IS NOT NULL
-                ), ranked AS (
-                    SELECT *, score = 2 AS hit, COUNT(*) OVER (PARTITION BY (score = 2)) AS group_size,
-                           ROW_NUMBER() OVER (PARTITION BY (score = 2) ORDER BY score DESC, RANDOM()) AS position
+                    WHERE a.channel_id = :channel AND m.author_id = :author AND a.phash IS NOT NULL
+                ), stats AS (
+                    SELECT COUNT(*) AS total, COUNT(DISTINCT sha256) AS unique_count, SUM(score = 2) AS keyword_count
                     FROM scoped
+                ), images AS (
+                    SELECT sha256, score = 2 AS hit, MAX(score) AS best_score
+                    FROM scoped GROUP BY sha256, (score = 2)
+                ), ranked AS (
+                    SELECT images.sha256, hit, last.sha256 IS NOT NULL AS previous,
+                           ROW_NUMBER() OVER (PARTITION BY hit
+                               ORDER BY (last.sha256 IS NOT NULL), best_score DESC, RANDOM()) AS position
+                    FROM images LEFT JOIN image_history_last_reply AS last
+                      ON last.channel_id = :channel AND last.author_id = :author AND last.sha256 = images.sha256
                 )
-                SELECT hit, group_size, message_id, attachment_id, description
-                FROM ranked WHERE position <= ? ORDER BY position
-            """, (bool(search_terms), channel_id, author_id, limit))
-            groups = ([], [])
-            counts = [0, 0]
-            for hit, size, message_id, attachment_id, description in rows:
-                counts[hit] = size
-                groups[hit].append((message_id, attachment_id, description))
-        return ImageHistorySample(sum(counts), counts[1], groups[1], groups[0])
+                SELECT stats.total, stats.unique_count, stats.keyword_count, r.hit, r.previous, r.sha256,
+                       i.description, s.message_id, s.attachment_id
+                FROM ranked AS r
+                JOIN scoped AS s ON s.sha256 = r.sha256 AND (s.score = 2) = r.hit
+                JOIN image_interpretations AS i ON i.sha256 = r.sha256
+                CROSS JOIN stats
+                WHERE r.position <= :limit OR r.previous
+                ORDER BY r.previous, r.position, r.sha256, s.score DESC, s.message_id, s.attachment_id
+            """, {"filtered": bool(search_terms), "channel": channel_id, "author": author_id, "limit": limit})
+            hits, others = {}, {}
+            total = unique_count = keyword_count = 0
+            for total, unique_count, keyword_count, hit, previous, digest, description, message_id, attachment_id in rows:
+                group = hits if hit else others
+                if digest not in group:
+                    group[digest] = HistoryImage(digest, description, bool(previous), [])
+                group[digest].sources.append((message_id, attachment_id))
+        return ImageHistorySample(total, unique_count, keyword_count, list(hits.values()), list(others.values()))
+
+    def record_image_reply(self, channel_id: int, author_id: int, sha256: bytes, reply_id: int) -> None:
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db, db:
+            db.execute("""
+                INSERT INTO image_history_last_reply (channel_id, author_id, sha256, reply_id)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (channel_id, author_id) DO UPDATE SET sha256 = excluded.sha256, reply_id = excluded.reply_id
+                WHERE excluded.reply_id > image_history_last_reply.reply_id
+            """, (channel_id, author_id, sha256, reply_id))
 
     def sample_user_images(
         self, channel_id: int, author_id: int, terms: tuple[str, ...] = (),
     ) -> list[tuple[int, int, str]]:
         sample = self.image_history_sample(channel_id, author_id, terms, limit=5)
-        return sample.keyword_hits if terms else sample.other_images
+        images = sample.keyword_hits if terms else sample.other_images
+        return [(*image.sources[0], image.description) for image in images[:5]]
 
     def save_image_interpretation(self, sha256: bytes, description: str, model: str) -> None:
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db, db:
