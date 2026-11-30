@@ -243,6 +243,32 @@
           "text": "Hallintapaneeli sulkee vanhan ikkunan sovelluksen päivityksessä."
         }
       ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "type": "feat",
+          "text": "Botilta voi kysyä, millaisia kuvia mainittu henkilö on lähettänyt kanavalle. Vastaus sisältää linkin alkuperäiseen viestiin."
+        },
+        {
+          "type": "feat",
+          "text": "Valinnainen Ollama-tulkinta hakee aiheeseen sopivia kuvia myös tallennettujen kuvausten merkityksen perusteella."
+        },
+        {
+          "type": "fix",
+          "text": "Arvonta käsittelee saman kuvan kopiot yhtenä kuvana ja suosii muuta sopivaa kuvaa ennen edellisen toistamista."
+        },
+        {
+          "type": "feat",
+          "text": "Hallintapaneeli näyttää Git-haaran, botin version, kuvatulkinnan vaiheet ja pyynnön liitteet."
+        },
+        {
+          "type": "improve",
+          "text": "Indeksointi käyttää ladattuja tavuja, vaikka Discordin ilmoittama liitekoko poikkeaisi niistä."
+        }
+      ]
     }
   ]
 }
