@@ -18,6 +18,7 @@ from PIL import Image, ImageOps
 
 import config
 from bot.ollama_people import PEOPLE_INSTRUCTIONS, conversation_scope, echoes_internal_context, is_update_notice, prepare_people, render_people
+from bot.ollama_profiles import adapt, prompt_echo
 from bot.ollama_style import STYLE_INSTRUCTIONS, SessionMemory, clean_chat_text, split_style, strip_repeat_greeting
 from bot.ollama_trace import monitor_attachments, monitor_log, setup_trace, trace
 from core.attachment_index import AttachmentIndex, HistoryImage
@@ -256,20 +257,30 @@ async def _generate_on_host(
         request_options = {"think": False} if image is None and model_family == "qwen3" else {}
         if json_response:
             request_options["format"] = "json"
-        trace("model_attempt", message_id, host=host, model=model, **request_options)
+        profile, actual_prompt, actual_system, actual_history, budget = adapt(
+            model, prompt, system_prompt, history, enabled=config.OLLAMA_ADAPTIVE_PROMPT,
+            json_response=json_response,
+        )
+        if profile == "small" and actual_prompt != prompt:
+            actual_system = actual_system.replace(PEOPLE_INSTRUCTIONS, "").replace(STYLE_INSTRUCTIONS, "").strip()
+            actual_system += "\nVastaa uusimpaan kysymykseen lyhyesti. Älä toista kysymystä tai keksi puuttuvia tietoja."
+        actual_user = dict(user_message, content=actual_prompt)
+        trace("model_attempt", message_id, host=host, model=model, prompt_profile=profile,
+              prompt_chars=len(actual_prompt), system_chars=len(actual_system), history_turns=len(actual_history)//2, **request_options)
         try:
             async with session.post(
                 f"{host}/api/chat",
                 json={
                     "model": model,
                     "messages": [
-                        {"role": "system", "content": system_prompt},
-                        *history,
-                        user_message,
+                        {"role": "system", "content": actual_system},
+                        *actual_history,
+                        actual_user,
                     ],
                     **request_options,
                     "stream": False,
-                    "options": {"num_predict": 96 if json_response else 500},
+                    "options": {"num_predict": 96 if json_response else budget},
+                    "keep_alive": config.OLLAMA_KEEP_ALIVE,
                 },
                 allow_redirects=False,
             ) as response:
@@ -299,6 +310,9 @@ async def _generate_on_host(
                       reason="internal_context_echo")
                 continue
             visible_answer, _ = split_style(answer)
+            if not json_response and config.OLLAMA_REJECT_PROMPT_ECHO and prompt_echo(visible_answer, prompt):
+                trace("model_response_rejected", message_id, host=host, model=model, reason="prompt_echo")
+                continue
             if _repeats_previous_answer(visible_answer, history, prompt):
                 trace("model_response_rejected", message_id, host=host, model=model, reason="repeated_answer")
                 continue
@@ -349,6 +363,7 @@ async def _generate(
         log.warning("Ollama: yhtään palvelinta ei ole määritetty | viesti=%s", message_id)
 
     priority = config.OLLAMA_VISION_PRIORITY if image is not None else config.OLLAMA_CHAT_PRIORITY
+    allow_vision_text = allow_vision_text or config.OLLAMA_ALLOW_VISION_TEXT
     if allow_vision_text:
         priority = tuple(dict.fromkeys((*priority, *config.OLLAMA_VISION_PRIORITY)))
     excluded = config.OLLAMA_EXCLUDED_MODELS | (config.OLLAMA_CHAT_EXCLUDED if image is None else config.OLLAMA_VISION_EXCLUDED)
@@ -544,6 +559,11 @@ class OllamaReplies:
             prompt = "Kuvaile lyhyesti, mitä kuvassa näkyy."
 
         scope, ancestors = await conversation_scope(message)
+        if image is None and not images and ancestors:
+            parent = ancestors[0]
+            image = next((a for a in parent.attachments if _is_image(a) and a.size <= _MAX_IMAGE_BYTES), None)
+            if image is not None:
+                trace("reply_image_context", message.id, source_message_id=parent.id)
         if self._pending >= 20 + len(self._hosts.hosts):
             log.warning("Ollama: jono täynnä | viesti=%s | kanava=%s", message.id, channel_id)
             try:
