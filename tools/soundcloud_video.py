@@ -227,6 +227,15 @@ class _WaveStrip:
         self.margin = math.ceil(self.line_width / 2 + 3)
         self.amplitude = settings.wave_amplitude
         self.height = self.amplitude + 2 * self.margin + 1
+        # Alpha is strongest at the crest and falls to zero at this band's baseline.
+        baseline = (self.margin + self.amplitude) * self.factor
+        max_alpha = round(0.65 * _wave_alpha(self.amplitude / scale, peak))
+        self.shadow_alpha = Image.new("L", (1, self.height * self.factor))
+        self.shadow_alpha.putdata([
+            round(max_alpha * min(1.0, max(0.0, (baseline - y) / (self.amplitude * self.factor))))
+            for y in range(self.shadow_alpha.height)
+        ])
+        self.shadow_color = tuple(round(channel * 0.78) for channel in color)
         self.tiles = OrderedDict()
         self.source_key = None
         self.source = None
@@ -245,15 +254,23 @@ class _WaveStrip:
         last = start + self.TILE_WIDTH + padding + 2
         previous = None
         previous_level = None
+        crest = []
         for x in range(first, last + 1, 2):
             level = _envelope_at(self.band, x / self.pixels_per_sample)
             point = ((x - start + padding) * factor,
                      (self.margin + self.amplitude - level * self.scale) * factor)
+            crest.append(point)
             if previous is not None:
                 alpha = _wave_alpha((previous_level + level) / 2, self.peak)
                 draw.line((previous, point), fill=(*self.color, alpha), width=self.line_width * factor)
             previous, previous_level = point, level
-        image = image.resize((self.TILE_WIDTH + 2 * padding, self.height), Image.Resampling.LANCZOS)
+        baseline = (self.margin + self.amplitude) * factor
+        mask = Image.new("L", image.size)
+        ImageDraw.Draw(mask).polygon([*crest, (crest[-1][0], baseline), (crest[0][0], baseline)], fill=255)
+        shadow = Image.new("RGBA", image.size, self.shadow_color)
+        shadow.putalpha(ImageChops.multiply(mask, self.shadow_alpha.resize(image.size, Image.Resampling.NEAREST)))
+        shadow.alpha_composite(image)
+        image = shadow.resize((self.TILE_WIDTH + 2 * padding, self.height), Image.Resampling.LANCZOS)
         tile = image.crop((padding, 0, padding + self.TILE_WIDTH, self.height)).convert("RGBa")
         self.tiles[index] = tile
         while len(self.tiles) > self.CACHE_TILES:

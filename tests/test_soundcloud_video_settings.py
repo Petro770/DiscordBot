@@ -72,14 +72,18 @@ class SoundCloudVideoSettingsTests(unittest.TestCase):
         for count in range(1, MAX_VIDEO_BANDS + 1):
             self.assertEqual(len(_wave_palette(None, count)), count)
 
-    def test_only_upper_outline_is_drawn(self):
+    def test_shadow_fades_from_crest_to_transparent_baseline(self):
         from PIL import Image
         settings = SoundCloudVideoSettings(bands=1, wave_opacity=0)
         raw = next(_wave_frames((array("f", [1] * 120),), settings))
         image = Image.frombytes("RGBA", (640, 112), raw)
-        # Single band baseline is at 56; no mirror and no filled interior below the line.
-        self.assertIsNone(image.getchannel("A").crop((0, 35, 640, 112)).getbbox())
-        self.assertIsNotNone(image.getchannel("A").getbbox())
+        alpha = image.getchannel("A")
+        # A constant peak puts the crest at y=24 and the baseline at y=56.
+        levels = [alpha.getpixel((320, y)) for y in (24, 28, 36, 44, 52, 57)]
+        self.assertTrue(all(high > low for high, low in zip(levels, levels[1:])), levels)
+        self.assertEqual(levels[-1], 0)
+        self.assertIsNone(alpha.crop((0, 0, 640, 20)).getbbox())
+        self.assertIsNone(alpha.crop((0, 58, 640, 112)).getbbox())
 
     def test_full_width_edges_fade_and_background_is_optional(self):
         from PIL import Image

@@ -481,10 +481,10 @@ ja FPS:n mukaan säätyvää suodatusta välkkymisen vähentämiseksi. Uusien as
 FPS-oletus on 30. Jos olet tallentanut aiemmin 15 FPS:n asetuksen, vaihda se
 asetusikkunasta 30:een tai 60:een saadaksesi sulavamman liikkeen.
 
-Aaltomuodot piirretään vain yläreunan viivoina ilman täyttöä tai alapuolista
-peilausta. Viivan paikallinen peittävyys seuraa taajuuskaistan voimakkuutta;
-hiljaiset kohdat jäävät himmeiksi. Hillitty väripaletti poimitaan kansikuvasta,
-bassoa sävytetään punertavaksi ja korkeita taajuuksia viileämmiksi.
+Jokaisen aaltokäyrän harjan alla on kaistan omasta väristä tummennettu varjo.
+Se häipyy alaspäin läpinäkyväksi kaistan peruslinjalla, jolloin päällekkäiset
+kaistat näyttävät vuorenrinteiltä. Hiljaisissa kohdissa viiva himmenee ja rinne
+madaltuu. Hillitty väripaletti poimitaan kansikuvasta, bassoa sävytetään punertavaksi ja korkeita taajuuksia viileämmiksi.
 
 Aaltomuotoalue kattaa koko videon leveyden. Viivat häipyvät läpinäkyviksi ulomman 10 %:n matkalla kummassakin reunassa. Taustapaneeli on oletuksena pois käytöstä; sen voi kytkeä päälle SoundCloud-videon asetuksista ja säätää peittävyyttä.
 
