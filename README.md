@@ -545,3 +545,5 @@ Onnistunut kuvahaku tallentaa kuvakuvauksen, lähdeviitteen ja vastauksen lyhytk
 Malliprofiilit: enintään 2B käyttää kevennettyä keskustelusyötettä ja kahta muistivuoroa, enintään 4B neljää muistivuoroa. Tuntemattomat mallikoot ja JSON-tehtävät säilyttävät täydet ohjeet. Asetukset: `OLLAMA_ADAPTIVE_PROMPT`, `OLLAMA_ALLOW_VISION_TEXT`, `OLLAMA_REJECT_PROMPT_ECHO`, `OLLAMA_KEEP_ALIVE`. Viitatun viestin kuva voidaan lähettää kuvamallille. Todellinen syötekoko näkyy model_attempt-lokissa.
 
 `OLLAMA_USE_IMAGE_DESCRIPTIONS=true` käyttää saman kanavan täsmällisen kuvaliitteen indeksoitua AI-kuvausta keskustelussa. Puuttuva kuvaus ohjaa kuvamallille. Kuvaus on arvio, ei varmennettu tieto.
+
+`OLLAMA_IMAGE_RECHECK=true` tarkistaa alkuperäisen kuvan tarkkuutta vaativissa kysymyksissä tai tekstimallin ilmoittaessa epävarmuudesta. Molemmat mallikutsut jakavat kokonaisaikarajan. Tarkistus ei muuta alkuperäistä kuvausta.
