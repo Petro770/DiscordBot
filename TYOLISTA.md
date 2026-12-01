@@ -29,3 +29,10 @@ Haara `fix/ollama-conversation-continuity`.
 - [x] Suoraan viitatun viestin kuvaliite.
 - [ ] Indeksikuvauksen hyödyntäminen ja tallennus jatkokysymyksiin.
 - [ ] Profiilien mittaus ja koko testisarjan ajo.
+
+## Kuvakontekstin palautus
+- [x] Täsmällinen SQLite-kuvaushaku ja käyttöoikeustarkistus.
+- [x] Kuvaus tekstimallille ja keskustelumuistiin.
+- [ ] Kuvamallin automaattinen uudelleentarkistus tarkkuutta vaativissa kysymyksissä.
+- [ ] Uuden kuvauksen tallennus ja käyttäjäkorjaukset.
+- [ ] Testien ajo.
