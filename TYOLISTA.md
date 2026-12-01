@@ -33,6 +33,9 @@ Haara `fix/ollama-conversation-continuity`.
 ## Kuvakontekstin palautus
 - [x] Täsmällinen SQLite-kuvaushaku ja käyttöoikeustarkistus.
 - [x] Kuvaus tekstimallille ja keskustelumuistiin.
-- [ ] Kuvamallin automaattinen uudelleentarkistus tarkkuutta vaativissa kysymyksissä.
+- [x] Kuvamallin automaattinen uudelleentarkistus tarkkuutta vaativissa kysymyksissä.
 - [ ] Uuden kuvauksen tallennus ja käyttäjäkorjaukset.
 - [ ] Testien ajo.
+
+- [x] Kuvan uudelleentarkistus kysymyksen tai mallin epävarmuuden perusteella (ensimmäinen toteutus).
+- [ ] Integraatiotestit ja käytännön tarkkuuden mittaus.
