@@ -22,3 +22,10 @@ Haara `fix/ollama-conversation-continuity`.
 - [x] Istuntotunniste AI-monitorissa.
 - [ ] Varmista historiaduplikaatit, jonotus, varapalvelimet ja kuvahaun jatko automaattitesteillä.
 - [ ] Aja koko testisarja ennen yhdistämistä.
+
+## Pienten mallien optimointi
+- [x] Mallin nimessä ilmoitetun koon perusteella valittava profiili.
+- [x] Kysymyksen toiston hylkäys, kuvamallien tekstikäyttö ja keep_alive.
+- [x] Suoraan viitatun viestin kuvaliite.
+- [ ] Indeksikuvauksen hyödyntäminen ja tallennus jatkokysymyksiin.
+- [ ] Profiilien mittaus ja koko testisarjan ajo.
