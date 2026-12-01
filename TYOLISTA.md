@@ -10,3 +10,15 @@ Haara `feature/attachment-image-interpretation`.
 
 Versio 1.5.0 · 30.11.2026. Julkaisun kaikki 77 automaattitestiä läpäisivät.
 Kuvahaun osuvuutta arvioidaan palvelimen omalla aineistolla, kun indeksi on kasvanut.
+
+## Ollama-keskustelujen jatkuvuus
+
+Haara `fix/ollama-conversation-continuity`.
+
+- [x] Kuvahaun onnistuneen vastauksen tallennus yhteiseen istuntoon.
+- [x] Kuvakuvaus ja lähdeviite muistissa.
+- [x] Aiemman mallin ja palvelimen suosiminen sekä varapalvelin.
+- [x] Multimodaalisen mallin tekstijatko ja lokitus.
+- [x] Istuntotunniste AI-monitorissa.
+- [ ] Varmista historiaduplikaatit, jonotus, varapalvelimet ja kuvahaun jatko automaattitesteillä.
+- [ ] Aja koko testisarja ennen yhdistämistä.
