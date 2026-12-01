@@ -230,6 +230,15 @@ class AttachmentIndex:
                 VALUES (?, ?, ?) ON CONFLICT (sha256) DO NOTHING
             """, (sha256, description, model))
 
+    def image_context(self, channel_id: int, message_id: int, attachment_id: int):
+        """Return the exact attachment's stored interpretation, never a similar image."""
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
+            return db.execute("""
+                SELECT i.description, i.model
+                FROM attachments a JOIN image_interpretations i ON i.sha256 = a.sha256
+                WHERE a.channel_id = ? AND a.message_id = ? AND a.attachment_id = ?
+            """, (channel_id, message_id, attachment_id)).fetchone()
+
     def contains(self, channel_id: int, attachment_id: int) -> bool:
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
             return db.execute(
