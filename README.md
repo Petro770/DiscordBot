@@ -541,3 +541,5 @@ lisäpakkauksen kummallakin kierroksella on edelleen asetuksen mukainen aikaraja
 ### Ollama-keskustelun jatkaminen
 
 Onnistunut kuvahaku tallentaa kuvakuvauksen, lähdeviitteen ja vastauksen lyhytkestoiseen istuntomuistiin. Botin vastaukseen vastaaminen palauttaa istunnon. Aiempi palvelin ja malli ovat ensisijaisia, sitten sama malli muilla palvelimilla. Multimodaalinen malli voi jatkaa tekstillä. AI-monitori näyttää istuntotunnisteen ja reititystapahtumat. Muisti ei säily prosessin uudelleenkäynnistyksessä.
+
+Malliprofiilit: enintään 2B käyttää kevennettyä keskustelusyötettä ja kahta muistivuoroa, enintään 4B neljää muistivuoroa. Tuntemattomat mallikoot ja JSON-tehtävät säilyttävät täydet ohjeet. Asetukset: `OLLAMA_ADAPTIVE_PROMPT`, `OLLAMA_ALLOW_VISION_TEXT`, `OLLAMA_REJECT_PROMPT_ECHO`, `OLLAMA_KEEP_ALIVE`. Viitatun viestin kuva voidaan lähettää kuvamallille. Todellinen syötekoko näkyy model_attempt-lokissa.
