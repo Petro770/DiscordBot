@@ -537,3 +537,7 @@ Renderöinnin **jumittumisraja** (oletuksena 300 s) mittaa aikaa viimeisestä
 FFmpegille syötetystä ruudusta. Edistyvä renderöinti saa kestää tätä pidempään.
 Sama raja suojaa myös viimeistelyä ruutujen syöttämisen jälkeen. Kokorajan
 lisäpakkauksen kummallakin kierroksella on edelleen asetuksen mukainen aikaraja.
+
+### Ollama-keskustelun jatkaminen
+
+Onnistunut kuvahaku tallentaa kuvakuvauksen, lähdeviitteen ja vastauksen lyhytkestoiseen istuntomuistiin. Botin vastaukseen vastaaminen palauttaa istunnon. Aiempi palvelin ja malli ovat ensisijaisia, sitten sama malli muilla palvelimilla. Multimodaalinen malli voi jatkaa tekstillä. AI-monitori näyttää istuntotunnisteen ja reititystapahtumat. Muisti ei säily prosessin uudelleenkäynnistyksessä.
