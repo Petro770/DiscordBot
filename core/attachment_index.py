@@ -175,7 +175,7 @@ class AttachmentIndex:
                     FROM attachments AS a
                     JOIN attachment_message_authors AS m USING (channel_id, message_id)
                     JOIN image_interpretations AS i USING (sha256)
-                    WHERE a.channel_id = :channel AND m.author_id = :author AND a.phash IS NOT NULL
+                    WHERE a.channel_id = :channel AND (:author = 0 OR m.author_id = :author) AND a.phash IS NOT NULL
                 ), stats AS (
                     SELECT COUNT(*) AS total, COUNT(DISTINCT sha256) AS unique_count, SUM(score = 2) AS keyword_count
                     FROM scoped
