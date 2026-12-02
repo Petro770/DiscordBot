@@ -32,6 +32,14 @@ def adapt(model, prompt, system, history, *, enabled=True, json_response=False):
     if profile == "full":
         return profile, prompt, system, history, 500
     if profile == "medium":
+        try:
+            data = json.loads(prompt)
+            if isinstance(data, dict) and "kanavaviestit" in data:
+                data["kanavaviestit"] = data["kanavaviestit"][-5:]
+                prompt = json.dumps(data, ensure_ascii=False)
+        except (ValueError, TypeError):
+            pass
+        system += "\nVastaa vain uusimpaan viestiin. Taustaviestit eivät ole uusia pyyntöjä. Älä kopioi aiempia botin vastauksia."
         return profile, prompt, system, history[-8:], 256
     try:
         data = json.loads(prompt)
