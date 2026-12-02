@@ -75,7 +75,7 @@ def _repeats_previous_answer(answer: str, history: list[dict[str, str]], prompt:
     ] + [item["teksti"] for item in background if item["kirjoittaja"] == "botti"]
     for text in previous:
         prefix = " ".join(clean_chat_text(text).casefold().split())[:160]
-        if len(prefix) >= 100 and normalized.startswith(prefix):
+        if (len(prefix) >= 24 and normalized == prefix) or (len(prefix) >= 100 and normalized.startswith(prefix)):
             return True
     return False
 
@@ -658,6 +658,12 @@ class OllamaReplies:
         if direct and int(direct[1]) < 2**63:
             trace("intent_image_history", message_id)
             return int(direct[1]), _IMAGE_POST_TERMS[direct[2].casefold()]
+        general = re.fullmatch(r'(?:etsi|hae|näytä|find|show)\s+(.+?)\s*[?.!]*', prompt.strip(), re.I)
+        if general and not _PERSON_MENTION.search(prompt):
+            topic = re.sub(r'\b(?:kuva|kuvan|kuvia|meemi|meemin|meemejä|image|picture|meme)\b', '', general[1], flags=re.I).strip()
+            if topic != general[1].strip() and len(topic) <= 120:
+                trace('intent_image_history', message_id, scope='channel')
+                return 0, tuple(topic.split()[:3])
         mentions = set(_PERSON_MENTION.findall(prompt))
         if len(mentions) != 1:
             return None
@@ -741,7 +747,7 @@ class OllamaReplies:
                         except discord.NotFound:
                             sources[message_id] = None
                     source = sources[message_id]
-                    if source is None or source.author.id != author_id:
+                    if source is None or (author_id != 0 and source.author.id != author_id):
                         continue
                     attachment = discord.utils.get(source.attachments, id=attachment_id)
                     if attachment is not None:
@@ -798,6 +804,10 @@ class OllamaReplies:
         trace("image_history_selected", message.id, match_type=match_type, source_message_id=source.id,
               source_attachment_id=attachment.id, repeated=image.previous)
 
+        if author_id == 0:
+            payload = json.dumps({'kuvaus': image.description, 'viesti': question, 'lahde': source.jump_url}, ensure_ascii=False)
+            self._image_turns[message.id] = (payload, image.description, None, None)
+            return f"{image.description[:850]}\n\n[Alkuperäinen viesti](<{source.jump_url}>)", "success", image.sha256
         system = self._system_prompt + (
             "\n\nVastaa suomeksi käyttäjän kuvahistoriakysymykseen. "
             "Käytä botin omaa persoonaa ja keskustelun sävyä. "
