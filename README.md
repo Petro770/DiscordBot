@@ -547,3 +547,5 @@ Malliprofiilit: enintään 2B käyttää kevennettyä keskustelusyötettä ja ka
 `OLLAMA_USE_IMAGE_DESCRIPTIONS=true` käyttää saman kanavan täsmällisen kuvaliitteen indeksoitua AI-kuvausta keskustelussa. Puuttuva kuvaus ohjaa kuvamallille. Kuvaus on arvio, ei varmennettu tieto.
 
 `OLLAMA_IMAGE_RECHECK=true` tarkistaa alkuperäisen kuvan tarkkuutta vaativissa kysymyksissä tai tekstimallin ilmoittaessa epävarmuudesta. Molemmat mallikutsut jakavat kokonaisaikarajan. Tarkistus ei muuta alkuperäistä kuvausta.
+
+Kuvahaku tukee myös henkilömaininnattomia kanavahakuja, esimerkiksi `etsi muumi kuva`, kun intent-reititys ja kanavan indeksointi ovat käytössä. Keskikokoisen mallin taustaviestit rajataan viiteen.
