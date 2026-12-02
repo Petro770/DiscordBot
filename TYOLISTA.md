@@ -39,3 +39,9 @@ Haara `fix/ollama-conversation-continuity`.
 
 - [x] Kuvan uudelleentarkistus kysymyksen tai mallin epävarmuuden perusteella (ensimmäinen toteutus).
 - [ ] Integraatiotestit ja käytännön tarkkuuden mittaus.
+
+## Kuvahaku keskustelun keskellä
+- [x] Kanavakohtainen kuvahaku ilman henkilömainintaa.
+- [x] Lyhyempien identtisten vastausten hylkäys.
+- [x] Keskikokoisten mallien taustaviestien rajaus.
+- [ ] Yhdyssanat ja taivutusmuodot, integraatiotestit.
