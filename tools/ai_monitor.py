@@ -26,6 +26,9 @@ _LABELS = {
     "waiting_turn": "Odottaa edellistä viestiä",
     "waiting_worker": "Odottaa käsittelypaikkaa",
     "preparing": "Valmistelee pyyntöä",
+    "conversation_restored": "Keskustelu palautettu",
+    "model_reused": "Aiempi malli käytössä",
+    "model_fallback": "Varamalli tai palvelin käytössä",
     "model_input": "Mallisyöte valmis",
     "waiting_host": "Odottaa palvelinta",
     "host_selected": "Palvelin valittu",
@@ -264,7 +267,7 @@ class AiMonitor(QDialog):
                       if event["event"] == "parsed_response" and event.get("style")), None)
         self._context.setText(
             f"Tekstimalli: {' / '.join(target) if target else '–'}\n"
-            f"Tyyliohje: {style or model_input.get('session_style') or '–'} · Muistivuorot: {model_input.get('history_turns', '–')}"
+            f"Istunto: {model_input.get('conversation_id', '–')} · Tyyliohje: {style or model_input.get('session_style') or '–'} · Muistivuorot: {model_input.get('history_turns', '–')}"
             f" · Taustaviestit: {model_input.get('recent_messages', '–')} · Henkilöt: {model_input.get('people_count', '–')}"
             if events else "AI-pyyntöjä ei ole vielä vastaanotettu."
         )

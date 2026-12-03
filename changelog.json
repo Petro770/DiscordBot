@@ -269,6 +269,32 @@
           "text": "Indeksointi käyttää ladattuja tavuja, vaikka Discordin ilmoittama liitekoko poikkeaisi niistä."
         }
       ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-12-03",
+      "changes": [
+        {
+          "type": "fix",
+          "text": "Instagramin kuvalinkki käyttää tarvittaessa julkista esikatselukuvaa. Botti erottaa kirjautumisvaatimuksen yksityisestä tai poistetusta julkaisusta."
+        },
+        {
+          "type": "feat",
+          "text": "Ollama tulkitsee kuvan erikseen ja käyttää kuvausta keskusteluvastauksessa. Botti suosii saman keskustelun aiempaa mallia ja palvelinta."
+        },
+        {
+          "type": "improve",
+          "text": "Pienet Ollama-mallit saavat tiiviimmän keskustelukontekstin, ja botti voi tarkistaa kuvan uudelleen tarkkuutta vaativissa kysymyksissä."
+        },
+        {
+          "type": "feat",
+          "text": "Kuvia voi hakea kanavan historiasta keskustelun aikana ilman henkilömainintaa."
+        },
+        {
+          "type": "improve",
+          "text": "SoundCloud-videoiden aaltokäyrien alla näkyy alaspäin häipyvä varjostus."
+        }
+      ]
     }
   ]
 }

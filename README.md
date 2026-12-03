@@ -1,5 +1,7 @@
 # DiscordBot
 
+Jos Instagram vaatii kirjautumisen tavallisen julkaisun (`/p/`) hakuun, botti voi lähettää sen julkisen esikatselukuvan. Esikatselu ei sisällä täysikokoista alkuperäistä kuvaa, karusellin muita kuvia tai videota. Jos esikatselua ei ole saatavilla, botti kertoo kirjautumisvaatimuksesta.
+
 DiscordBot on Pythonilla tehty Discord-botti, joka käsittelee kuvia ja medialinkkejä yksityisviesteissä ja määritetyllä palvelinkanavalla. Botti lataa mediaa YouTubesta, Instagramista, X:stä, TikTokista, Twitchistä ja SoundCloudista, pakkaa tarvittaessa videoita ja lähettää tuloksen Discordiin. Botti lähettää SoundCloud-kappaleen MP4-videona, jossa kansikuva näkyy koko ajan ja kappaleen nimi sekä artisti ensimmäiset viisi sekuntia. Jos videota ei saada tehtyä tai se ylittää Discordin kokorajan, botti käyttää MP3-tiedostoa. Kuvia voi myös tulostaa Windowsissa emoji-reaktiolla.
 
 ## Lähdekoodikooste paikalliselle AI:lle
@@ -481,10 +483,10 @@ ja FPS:n mukaan säätyvää suodatusta välkkymisen vähentämiseksi. Uusien as
 FPS-oletus on 30. Jos olet tallentanut aiemmin 15 FPS:n asetuksen, vaihda se
 asetusikkunasta 30:een tai 60:een saadaksesi sulavamman liikkeen.
 
-Aaltomuodot piirretään vain yläreunan viivoina ilman täyttöä tai alapuolista
-peilausta. Viivan paikallinen peittävyys seuraa taajuuskaistan voimakkuutta;
-hiljaiset kohdat jäävät himmeiksi. Hillitty väripaletti poimitaan kansikuvasta,
-bassoa sävytetään punertavaksi ja korkeita taajuuksia viileämmiksi.
+Jokaisen aaltokäyrän harjan alla on kaistan omasta väristä tummennettu varjo.
+Se häipyy alaspäin läpinäkyväksi kaistan peruslinjalla, jolloin päällekkäiset
+kaistat näyttävät vuorenrinteiltä. Hiljaisissa kohdissa viiva himmenee ja rinne
+madaltuu. Hillitty väripaletti poimitaan kansikuvasta, bassoa sävytetään punertavaksi ja korkeita taajuuksia viileämmiksi.
 
 Aaltomuotoalue kattaa koko videon leveyden. Viivat häipyvät läpinäkyviksi ulomman 10 %:n matkalla kummassakin reunassa. Taustapaneeli on oletuksena pois käytöstä; sen voi kytkeä päälle SoundCloud-videon asetuksista ja säätää peittävyyttä.
 
@@ -537,3 +539,15 @@ Renderöinnin **jumittumisraja** (oletuksena 300 s) mittaa aikaa viimeisestä
 FFmpegille syötetystä ruudusta. Edistyvä renderöinti saa kestää tätä pidempään.
 Sama raja suojaa myös viimeistelyä ruutujen syöttämisen jälkeen. Kokorajan
 lisäpakkauksen kummallakin kierroksella on edelleen asetuksen mukainen aikaraja.
+
+### Ollama-keskustelun jatkaminen
+
+Onnistunut kuvahaku tallentaa kuvakuvauksen, lähdeviitteen ja vastauksen lyhytkestoiseen istuntomuistiin. Botin vastaukseen vastaaminen palauttaa istunnon. Aiempi palvelin ja malli ovat ensisijaisia, sitten sama malli muilla palvelimilla. Multimodaalinen malli voi jatkaa tekstillä. AI-monitori näyttää istuntotunnisteen ja reititystapahtumat. Muisti ei säily prosessin uudelleenkäynnistyksessä.
+
+Malliprofiilit: enintään 2B käyttää kevennettyä keskustelusyötettä ja kahta muistivuoroa, enintään 4B neljää muistivuoroa. Tuntemattomat mallikoot ja JSON-tehtävät säilyttävät täydet ohjeet. Asetukset: `OLLAMA_ADAPTIVE_PROMPT`, `OLLAMA_ALLOW_VISION_TEXT`, `OLLAMA_REJECT_PROMPT_ECHO`, `OLLAMA_KEEP_ALIVE`. Viitatun viestin kuva voidaan lähettää kuvamallille. Todellinen syötekoko näkyy model_attempt-lokissa.
+
+`OLLAMA_USE_IMAGE_DESCRIPTIONS=true` käyttää saman kanavan täsmällisen kuvaliitteen indeksoitua AI-kuvausta keskustelussa. Puuttuva kuvaus ohjaa kuvamallille. Kuvaus on arvio, ei varmennettu tieto.
+
+`OLLAMA_IMAGE_RECHECK=true` tarkistaa alkuperäisen kuvan tarkkuutta vaativissa kysymyksissä tai tekstimallin ilmoittaessa epävarmuudesta. Molemmat mallikutsut jakavat kokonaisaikarajan. Tarkistus ei muuta alkuperäistä kuvausta.
+
+Kuvahaku tukee myös henkilömaininnattomia kanavahakuja, esimerkiksi `etsi muumi kuva`, kun intent-reititys ja kanavan indeksointi ovat käytössä. Keskikokoisen mallin taustaviestit rajataan viiteen.

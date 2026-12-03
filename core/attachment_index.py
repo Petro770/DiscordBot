@@ -175,7 +175,7 @@ class AttachmentIndex:
                     FROM attachments AS a
                     JOIN attachment_message_authors AS m USING (channel_id, message_id)
                     JOIN image_interpretations AS i USING (sha256)
-                    WHERE a.channel_id = :channel AND m.author_id = :author AND a.phash IS NOT NULL
+                    WHERE a.channel_id = :channel AND (:author = 0 OR m.author_id = :author) AND a.phash IS NOT NULL
                 ), stats AS (
                     SELECT COUNT(*) AS total, COUNT(DISTINCT sha256) AS unique_count, SUM(score = 2) AS keyword_count
                     FROM scoped
@@ -229,6 +229,15 @@ class AttachmentIndex:
                 INSERT INTO image_interpretations (sha256, description, model)
                 VALUES (?, ?, ?) ON CONFLICT (sha256) DO NOTHING
             """, (sha256, description, model))
+
+    def image_context(self, channel_id: int, message_id: int, attachment_id: int):
+        """Return the exact attachment's stored interpretation, never a similar image."""
+        with closing(sqlite3.connect(self.path, timeout=10.0)) as db:
+            return db.execute("""
+                SELECT i.description, i.model
+                FROM attachments a JOIN image_interpretations i ON i.sha256 = a.sha256
+                WHERE a.channel_id = ? AND a.message_id = ? AND a.attachment_id = ?
+            """, (channel_id, message_id, attachment_id)).fetchone()
 
     def contains(self, channel_id: int, attachment_id: int) -> bool:
         with closing(sqlite3.connect(self.path, timeout=10.0)) as db:

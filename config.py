@@ -20,7 +20,7 @@ DOTENV_ADDED_VALUES = {
     key: value for key, value in os.environ.items() if key not in INHERITED_ENV_KEYS
 }
 
-BOT_VERSION = "1.5.0"
+BOT_VERSION = "1.6.0"
 
 # Discord
 TOKEN = os.environ.get("DISCORD_TOKEN", "").strip()
@@ -162,3 +162,12 @@ PRINT_EMOJIS = tuple(
 
 # Kuinka kauan odotetaan (sekunteja)
 PRINT_TIMEOUT = int(os.getenv("PRINT_TIMEOUT", "300"))
+
+OLLAMA_ADAPTIVE_PROMPT = _env_bool("OLLAMA_ADAPTIVE_PROMPT")
+OLLAMA_ALLOW_VISION_TEXT = _env_bool("OLLAMA_ALLOW_VISION_TEXT")
+OLLAMA_REJECT_PROMPT_ECHO = _env_bool("OLLAMA_REJECT_PROMPT_ECHO")
+OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "10m")
+
+OLLAMA_USE_IMAGE_DESCRIPTIONS = _env_bool("OLLAMA_USE_IMAGE_DESCRIPTIONS")
+
+OLLAMA_IMAGE_RECHECK = _env_bool("OLLAMA_IMAGE_RECHECK")

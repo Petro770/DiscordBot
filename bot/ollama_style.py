@@ -112,16 +112,18 @@ class SessionMemory:
         session = self._sessions.pop(scope, Session())
         # Resolve request-local references before saving the turn.
         data = json.loads(payload)
-        names = {person["viite"]: person["nimi"] for person in data["henkilöt"]}
+        names = {person["viite"]: person["nimi"] for person in data.get("henkilöt", [])}
         author = next(
-            (person["nimi"] for person in data["henkilöt"] if "kirjoittaja" in person["roolit"]),
+            (person["nimi"] for person in data.get("henkilöt", []) if "kirjoittaja" in person["roolit"]),
             None,
         )
         prompt = data["viesti"]
+        if data.get("kuvaus"):
+            prompt += "\nKuvakuvaus: " + data["kuvaus"][:1500] + "\nLähde: " + str(data.get("lahde", ""))
         if author:
             prompt = f"{author}: {prompt}"
         exchange = tuple(
-            _PERSON_REFERENCE.sub(lambda match: names.get(match[0], "@henkilö"), text)[:_MAX_TURN]
+            _PERSON_REFERENCE.sub(lambda match: names.get(match[0], "@henkilö"), text)[:(_MAX_TURN + 1700 if data.get("kuvaus") else _MAX_TURN)]
             for text in (prompt, answer)
         )
         self._sessions[scope] = Session(
