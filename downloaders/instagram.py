@@ -4,12 +4,17 @@ import re
 import asyncio
 import tempfile
 import shutil
+from html.parser import HTMLParser
+from io import BytesIO
 from pathlib import Path
+from urllib.error import URLError
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import instaloader
 import yt_dlp
 from yt_dlp.utils import DownloadError
+from PIL import Image
 
 from core.logging import log
 from core.models import VideoInfo, NonRetryableError
@@ -64,16 +69,27 @@ def extract_shortcode(url: str) -> str | None:
 IG_NON_RETRYABLE = re.compile(
     r"not found|"
     r"private account|"
-    r"this account is private|"
-    r"login required|"
-    r"forbidden|"
-    r"401",
+    r"this account is private",
     re.IGNORECASE,
 )
 
 
+class _InstagramLoginRequired(NonRetryableError):
+    """The media lookup could not proceed anonymously."""
+
+
 def _check_non_retryable(error: Exception) -> NonRetryableError | None:
     msg = str(error)
+    if isinstance(error, instaloader.exceptions.LoginRequiredException) or "login required" in msg.lower():
+        return _InstagramLoginRequired(
+            message=msg,
+            user_facing="⚠️ Instagram vaatii kirjautumisen tämän julkaisun lataamiseen.",
+        )
+    if re.search(r"forbidden|\b401\b", msg, re.IGNORECASE):
+        return NonRetryableError(
+            message=msg,
+            user_facing="⚠️ Instagram esti botin pyynnön kaikille avoimeen hakuun.",
+        )
     if IG_NON_RETRYABLE.search(msg):
         return NonRetryableError(
             message=msg,
@@ -212,6 +228,78 @@ def _download_reel(shortcode: str, url: str) -> VideoInfo | None:
         )
 
 
+_PREVIEW_PAGE_LIMIT = 2 * 1024 * 1024
+_PREVIEW_IMAGE_LIMIT = 8 * 1024 * 1024
+_PREVIEW_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class _PreviewParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.image = ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta" and not self.image:
+            meta = dict(attrs)
+            if (meta.get("property") or "").lower() == "og:image":
+                self.image = meta.get("content") or ""
+
+
+def _read_public_preview_resource(url, media_types, limit):
+    opener = build_opener(_NoRedirect())
+    request = Request(url, headers={"User-Agent": "DiscordBot preview", "Accept": ", ".join(sorted(media_types))})
+    with opener.open(request, timeout=15) as response:
+        if response.status != 200 or response.headers.get_content_type() not in media_types:
+            return b""
+        data = response.read(limit + 1)
+        return data if len(data) <= limit else b""
+
+
+def _download_public_preview(shortcode: str) -> VideoInfo | None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", shortcode):
+        return None
+    source = f"https://www.instagram.com/p/{shortcode}/"
+    try:
+        page = _read_public_preview_resource(source, {"text/html"}, _PREVIEW_PAGE_LIMIT)
+        parser = _PreviewParser()
+        parser.feed(page.decode("utf-8", errors="replace"))
+        cdn = urlsplit(parser.image)
+        if (
+            cdn.scheme != "https" or cdn.username is not None or cdn.password is not None
+            or cdn.port not in (None, 443) or not cdn.hostname
+            or not cdn.hostname.endswith(".cdninstagram.com")
+        ):
+            return None
+        data = _read_public_preview_resource(
+            parser.image, {"image/jpeg", "image/png", "image/webp"}, _PREVIEW_IMAGE_LIMIT,
+        )
+        with Image.open(BytesIO(data), formats=list(_PREVIEW_FORMATS)) as image:
+            if image.width * image.height > 16_000_000:
+                return None
+            suffix = _PREVIEW_FORMATS[image.format]
+            image.verify()
+    except (URLError, OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
+        log.info("Instagram: Julkinen esikatselu epäonnistui (%s): %s", shortcode, type(error).__name__)
+        return None
+
+    with tempfile.NamedTemporaryFile(prefix=f"ig_preview_{shortcode}_", suffix=suffix, delete=False) as output:
+        try:
+            output.write(data)
+        except OSError:
+            output.close()
+            Path(output.name).unlink(missing_ok=True)
+            return None
+        return VideoInfo(
+            filepath=output.name, filename=f"instagram_{shortcode}_esikatselu{suffix}",
+            title="Instagram-esikatselukuva", source_url=source, is_video=False,
+        )
+
+
 async def download_instagram(url: str) -> VideoInfo | None:
     """Lataa Instagram-videon tai kuvan asynkisesti."""
     shortcode = extract_shortcode(url)
@@ -230,7 +318,15 @@ async def download_instagram(url: str) -> VideoInfo | None:
         if result:
             log.info("✅ Instagram: %s", result.filename)
         return result
-    except NonRetryableError:
-        log.warning("🚫 Instagram: Ei saatavilla: %s", url[:80])
+    except _InstagramLoginRequired:
+        if re.fullmatch(r"/p/[A-Za-z0-9_-]+/?", urlsplit(url).path):
+            preview = await asyncio.to_thread(_download_public_preview, shortcode)
+            if preview:
+                log.info("Instagram: Käytetään julkista esikatselukuvaa (%s)", shortcode)
+                return preview
+        log.warning("Instagram: Kirjautuminen vaaditaan (%s)", shortcode)
+        raise
+    except NonRetryableError as error:
+        log.warning("Instagram: Ei saatavilla (%s): %s", shortcode, error)
         raise
 

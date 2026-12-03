@@ -10,3 +10,12 @@ Haara `feature/attachment-image-interpretation`.
 
 Versio 1.5.0 · 30.11.2026. Julkaisun kaikki 77 automaattitestiä läpäisivät.
 Kuvahaun osuvuutta arvioidaan palvelimen omalla aineistolla, kun indeksi on kasvanut.
+
+
+## Instagram-kuvajulkaisun esikatselu
+
+Haara `fix/instagram-post-preview`.
+
+- [x] Toista kirjautumisvirhe `/p/`-linkillä ja varmista, ettei kyselymerkkijono vaikuta tunnistukseen.
+- [x] Kerro kirjautumisvaatimuksesta oikein ja käytä julkista esikatselua varalla vain `/p/`-linkeille.
+- [x] Varmista julkinen esikatselu, turvalliset CDN-rajat sekä virhepolut testeillä.
