@@ -20,6 +20,7 @@ from printer.queue import PrintQueue
 from core.logging import log
 from core.queue import TaskQueue
 from scrapers.aliexpress import fetch_product_metadata, product_url as aliexpress_product_url
+from scrapers.temu import fetch_product_preview as fetch_temu_preview, product_url as temu_product_url
 
 from user.settings import should_include_content
 
@@ -903,6 +904,24 @@ class MessageHandlers:
             await sender.delete_original()
 
 
+    async def handle_temu(self,
+        message: discord.Message,
+        url: str,
+        delete_original: bool = False,
+        forward_channel_id: Optional[int] = None,
+    ) -> None:
+        preview = await fetch_temu_preview(await self.get_session(), url)
+        if not (image := preview.get("image")):
+            sender = Send(self._bot, self._task_queue, message)
+            await sender.send("🛒 Temu: julkista tuotekuvaa ei löytynyt.", delete_after=REPLY_DELETE_AFTER)
+            return
+        sender = Send(self._bot, self._task_queue, message, delete_original, forward_channel_id=forward_channel_id)
+        title = preview.get("title") if should_include_content(message.author.id) else None
+        embed = discord.Embed(title=(title or "Temu-tuote")[:256], url=url)
+        embed.set_image(url=image)
+        if await sender.send(f"🛒 Temu · <{url}>", embed=embed):
+            await sender.delete_original()
+
     async def route_message(self, message: discord.Message, names: list[str]):
         """Yhteinen reititys: linkit → videot, kuvat → tulostus, muu → kuittaus."""
         from downloaders.youtube import is_youtube
@@ -972,6 +991,8 @@ class MessageHandlers:
             if config.ENABLE_SOUNDCLOUD:
                 relevant_urls.extend(u for u in urls if is_soundcloud(u))
             relevant_urls.extend(product for url in urls if (product := aliexpress_product_url(url)))
+            if config.ENABLE_TEMU:
+                relevant_urls.extend(product for url in urls if (product := temu_product_url(url)))
 
             if relevant_urls:
                 # DM: käsittele aina suoraan
@@ -1000,6 +1021,9 @@ class MessageHandlers:
                         await self.handle_soundcloud(message, url, delete_original=delete_original, forward_channel_id=fwd)
                     elif aliexpress_product_url(url):
                         await self.handle_aliexpress(message, url, delete_original=delete_original, forward_channel_id=fwd)
+                    elif config.ENABLE_TEMU and temu_product_url(url):
+                        await self.handle_temu(message, url, delete_original=delete_original, forward_channel_id=fwd)
+                        return True
                 else:
                     # Kanava, ei mentionia → reaktiokysely
                     await self._start_pending_url(message, relevant_urls[0], names, delete_original=delete_original)
@@ -1152,6 +1176,8 @@ class MessageHandlers:
                 await self.handle_soundcloud(message, url, delete_original=del_orig, audio_only=audio_only)
             elif aliexpress_product_url(url):
                 await self.handle_aliexpress(message, url, delete_original=del_orig)
+            elif config.ENABLE_TEMU and temu_product_url(url):
+                await self.handle_temu(message, url, delete_original=del_orig)
             else:
                 await message.reply("⚠️ Tuntuma URL ei ole tunnistettu.", delete_after=REPLY_DELETE_AFTER)
         except Exception as e:

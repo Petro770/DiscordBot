@@ -4,6 +4,8 @@ Jos Instagram vaatii kirjautumisen tavallisen julkaisun (`/p/`) hakuun, botti vo
 
 DiscordBot on Pythonilla tehty Discord-botti, joka käsittelee kuvia ja medialinkkejä yksityisviesteissä ja määritetyllä palvelinkanavalla. Botti lataa mediaa YouTubesta, Instagramista, X:stä, TikTokista, Twitchistä ja SoundCloudista, pakkaa tarvittaessa videoita ja lähettää tuloksen Discordiin. Botti lähettää SoundCloud-kappaleen MP4-videona, jossa kansikuva näkyy koko ajan ja kappaleen nimi sekä artisti ensimmäiset viisi sekuntia. Jos videota ei saada tehtyä tai se ylittää Discordin kokorajan, botti käyttää MP3-tiedostoa. Kuvia voi myös tulostaa Windowsissa emoji-reaktiolla.
 
+Temun tuote- ja jakolinkeistä botti näyttää saatavilla olevan julkisen tuotekuvan isona esikatseluna. Toiminto käyttää samaa reaktio- tai mainintakäsittelyä kuin muut medialinkit. Jos kuvaa ei saa ilman kirjautumista, alkuperäinen viesti säilyy. Poista Temu-esikatselu käytöstä asetuksella `ENABLE_TEMU=false`.
+
 ## Lähdekoodikooste paikalliselle AI:lle
 
 Kokoa ensin työn aiheeseen sopivat tiedostot yhdeksi UTF-8-tekstitiedostoksi.

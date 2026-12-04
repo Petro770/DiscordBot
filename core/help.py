@@ -59,8 +59,8 @@ HELP_GENERAL = """👽 **Discord-botin ohje**
 **Videot & kuvat:**
 Lähetä linkki (YouTube, Instagram, X, TikTok, Twitch, SoundCloud) tai kuva → bot lataa ja lähettää tiedoston.
 
-**AliExpress:**
-Lähetä tuotelinkki → botti palauttaa siistin linkin ja saatavilla olevat tuotetiedot.
+**AliExpress ja Temu:**
+Lähetä tuotelinkki → botti näyttää saatavilla olevat tuotetiedot. Temun julkinen tuotekuva näytetään isona esikatseluna.
 
 **Komennot:**
 • `POISTA` – poista alkuperäinen viesti käsittelyn jälkeen

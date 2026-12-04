@@ -61,3 +61,12 @@ Haara `fix/instagram-post-preview`.
 - [x] Toista kirjautumisvirhe `/p/`-linkillä ja varmista, ettei kyselymerkkijono vaikuta tunnistukseen.
 - [x] Kerro kirjautumisvaatimuksesta oikein ja käytä julkista esikatselua varalla vain `/p/`-linkeille.
 - [x] Varmista julkinen esikatselu, turvalliset CDN-rajat sekä virhepolut testeillä.
+
+
+## Temun tuotekuvan esikatselu
+
+Haara `feature/temu-product-previews`.
+
+- [x] Varmista Temun jakolinkin julkinen uudelleenohjaus ja tuotekuvan todellinen koko.
+- [x] Tunnista tuote- ja jakolinkit ja näytä kuva Discordissa isona esikatseluna.
+- [x] Varmista reaktio- ja mainintapolut, turvalliset uudelleenohjaukset ja kuvan puuttuminen.

@@ -139,6 +139,7 @@ OLLAMA_CHANNEL_IDS = frozenset(
 ENABLE_IMAGE_PRINTING = _env_bool("ENABLE_IMAGE_PRINTING", default=True)
 ENABLE_YOUTUBE = _env_bool("ENABLE_YOUTUBE", default=True)
 ENABLE_INSTAGRAM = _env_bool("ENABLE_INSTAGRAM", default=True)
+ENABLE_TEMU = _env_bool("ENABLE_TEMU", default=True)
 ENABLE_X = _env_bool("ENABLE_X", default=True)
 ENABLE_TIKTOK = _env_bool("ENABLE_TIKTOK", default=True)
 ENABLE_TWITCH = _env_bool("ENABLE_TWITCH", default=True)
