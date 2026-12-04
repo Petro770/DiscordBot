@@ -4,7 +4,33 @@ Jos Instagram vaatii kirjautumisen tavallisen julkaisun (`/p/`) hakuun, botti vo
 
 DiscordBot on Pythonilla tehty Discord-botti, joka käsittelee kuvia ja medialinkkejä yksityisviesteissä ja määritetyllä palvelinkanavalla. Botti lataa mediaa YouTubesta, Instagramista, X:stä, TikTokista, Twitchistä ja SoundCloudista, pakkaa tarvittaessa videoita ja lähettää tuloksen Discordiin. Botti lähettää SoundCloud-kappaleen MP4-videona, jossa kansikuva näkyy koko ajan ja kappaleen nimi sekä artisti ensimmäiset viisi sekuntia. Jos videota ei saada tehtyä tai se ylittää Discordin kokorajan, botti käyttää MP3-tiedostoa. Kuvia voi myös tulostaa Windowsissa emoji-reaktiolla.
 
-Temun tuote- ja jakolinkeistä botti näyttää saatavilla olevan julkisen tuotekuvan isona esikatseluna. Toiminto käyttää samaa reaktio- tai mainintakäsittelyä kuin muut medialinkit. Jos kuvaa ei saa ilman kirjautumista, alkuperäinen viesti säilyy. Poista Temu-esikatselu käytöstä asetuksella `ENABLE_TEMU=false`.
+### Temun jakolinkit ja kirjautuminen
+
+Discordissa Temun tuote- ja jakolinkit toimivat maininnalla tai reaktiolla. Botti näyttää
+julkisen tuotekuvan isona sekä tuotteen nimen ja kuvauksen, jos ne löytyvät saman tuotteen
+julkiselta sivulta. **Avaa Temun jakokortti** näyttää alkuperäisen kortin täysikokoisena.
+Kortista yksiselitteisesti luettu eurohinta ja tähtiarvio merkitään jakokortin tiedoiksi.
+Tarkista tämänhetkinen hinta tuotesivulta. Jos saatavilla on pelkkä kortti, se toimii pääkuvana.
+Jos kumpaakaan kuvaa ei saada, alkuperäinen viesti säilyy. `SISÄLTÖ POIS` näyttää pelkän kuvan.
+Discord-esikatselun voi kytkeä pois asetuksella `ENABLE_TEMU=false`.
+
+Kortin tekstintunnistus toimii paikallisesti. Botti käyttää PATHista löytyvää Tesseractia
+englannin kielidatalla tai Windowsissa järjestelmän OCR-kieltä Windows PowerShellin kautta.
+Jakokortin voi avata myös silloin, kun tekstintunnistus puuttuu tai luvut ovat epäselviä.
+
+Jos haluat tarkistaa kirjautumista vaativan tuotteen omalla koneella, paina hallintapaneelissa
+**Avaa Temu selaimessa**, liitä tuote- tai jakolinkki ja kirjaudu selaimessa itse.
+Tyhjä linkkikenttä avaa Temun etusivun. Playwright avaa näkyvän Chromiumin.
+Windowsissa asennettu Edge käy myös, jos Playwrightin Chromium puuttuu.
+Puuttuvan Chromiumin voi asentaa botin virtuaaliympäristöön seuraavalla komennolla.
+
+```powershell
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+Selain käyttää seuraavalla avauksella samaa käyttäjäkohtaista profiilia
+(Windowsissa `%LOCALAPPDATA%\DiscordBot\temu-browser`). Discord-esikatselu
+käyttää omaa evästeetöntä HTTP-yhteyttä myös selaimen ollessa auki.
 
 ## Lähdekoodikooste paikalliselle AI:lle
 

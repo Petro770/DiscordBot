@@ -28,6 +28,9 @@ komento ja yksi lyhyt esimerkki.
   kohdekanavalla pelkän linkin lähettäminen antaa reaktiopyynnön,
   ja linkin voi myös lähettää botin maininnan kanssa suoraan käsiteltäväksi.
   AliExpress-tuotelinkistä saa siistin linkin ja saatavilla olevat tuotetiedot.
+  Temun julkisessa esikatselussa hinta ja arvio voivat olla peräisin jakokortista.
+  Ajantasaisen hinnan voi tarkistaa tuotesivulta. Botin ylläpitäjä voi avata sen
+  omalla koneellaan hallintapaneelin painikkeella **Avaa Temu selaimessa**.
 - `POISTA <linkki>` poistaa käyttäjän alkuperäisen viestin onnistuneen
   käsittelyn jälkeen. Palvelinkanavalla tämä vaatii botilta viestien
   hallintaoikeuden.

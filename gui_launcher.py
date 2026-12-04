@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QLabel, QVBoxLayout, QWidget,
-    QCheckBox, QPushButton, QSystemTrayIcon, QTextEdit, QMenu, QMessageBox
+    QCheckBox, QPushButton, QSystemTrayIcon, QTextEdit, QMenu, QMessageBox, QInputDialog
 )
 from PySide6.QtGui import QIcon, QTextCursor
 from PySide6.QtCore import QMimeData, QObject, QProcess, QProcessEnvironment, QSettings, QThread, Qt, QTimer, QUrl, Signal, Slot
@@ -24,6 +24,7 @@ from tools.git_update import GitUpdate, UpdateError
 from tools.git_update_dialog import GitUpdateDialog
 from tools.ai_monitor import AiMonitor
 from tools.settings_dialog import SettingsDialog
+from tools.temu_browser import BROWSER_MISSING, manual_url
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -142,6 +143,10 @@ class BotManagerApp(QMainWindow):
         self._version_timer.setSingleShot(True)
         self._version_timer.timeout.connect(self._version_check.kill)
         self._ai_monitor = AiMonitor(self)
+        self._temu_browser = QProcess(self)
+        self._temu_browser.setWorkingDirectory(str(PROJECT_DIR))
+        self._temu_browser.finished.connect(self._temu_browser_finished)
+        self._temu_browser.errorOccurred.connect(self._temu_browser_error)
         self.setup_ui()
         self.runtime_log.connect(self.log_update, Qt.ConnectionType.QueuedConnection)
         handler = PyQtLogHandler(self.runtime_log.emit)
@@ -226,6 +231,10 @@ class BotManagerApp(QMainWindow):
         ai_button.clicked.connect(self._show_ai_monitor)
         layout.addWidget(ai_button)
 
+        self.temu_button = QPushButton("Avaa Temu selaimessa")
+        self.temu_button.clicked.connect(self._open_temu_browser)
+        layout.addWidget(self.temu_button)
+
         self.clipboard_checkbox = QCheckBox("Seuraa leikepöydän medialinkkejä (150 MB)")
         self.clipboard_checkbox.toggled.connect(self._clipboard_toggled)
         layout.addWidget(self.clipboard_checkbox)
@@ -257,6 +266,36 @@ class BotManagerApp(QMainWindow):
 
     def _show_settings(self):
         SettingsDialog(self._git_update, self.settings, self.clipboard_checkbox.isChecked(), self).exec()
+
+    def _open_temu_browser(self):
+        if self._temu_browser.state() != QProcess.ProcessState.NotRunning:
+            return
+        text, accepted = QInputDialog.getText(
+            self, "Avaa Temu selaimessa", "Temun tuote- tai jakolinkki (tyhjä avaa etusivun)",
+        )
+        if not accepted:
+            return
+        url = manual_url(text)
+        if url is None:
+            QMessageBox.warning(self, "Temu", "Syötä Temun tuote- tai jakolinkki.")
+            return
+        self.temu_button.setEnabled(False)
+        self.temu_button.setText("Temu-selain avoinna")
+        self._temu_browser.start(sys.executable, ["-m", "tools.temu_browser", url])
+
+    def _temu_browser_finished(self, code, status):
+        self.temu_button.setEnabled(True)
+        self.temu_button.setText("Avaa Temu selaimessa")
+        if self._quitting or (code == 0 and status == QProcess.ExitStatus.NormalExit):
+            return
+        message = ("Asenna Chromium botin Python-ympäristössä komennolla python -m playwright install chromium."
+                   if code == BROWSER_MISSING else
+                   "Temu-selaimen avaaminen epäonnistui. Sulje mahdollinen aiempi Temu-ikkuna ja yritä uudelleen.")
+        QMessageBox.warning(self, "Temu", message)
+
+    def _temu_browser_error(self, error):
+        if error == QProcess.ProcessError.FailedToStart:
+            self._temu_browser_finished(1, QProcess.ExitStatus.CrashExit)
 
     def _show_ai_monitor(self):
         self._ai_monitor.show()
@@ -560,6 +599,11 @@ class BotManagerApp(QMainWindow):
         if self._quitting:
             return
         self._quitting = True
+        if self._temu_browser.state() != QProcess.ProcessState.NotRunning:
+            self._temu_browser.closeWriteChannel()
+            if not self._temu_browser.waitForFinished(4000):
+                self._temu_browser.kill()
+                self._temu_browser.waitForFinished(2000)
         if self._version_check.state() != QProcess.ProcessState.NotRunning:
             self._version_check.blockSignals(True)
             self._version_check.kill()

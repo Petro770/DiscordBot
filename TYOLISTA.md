@@ -70,3 +70,7 @@ Haara `feature/temu-product-previews`.
 - [x] Varmista Temun jakolinkin julkinen uudelleenohjaus ja tuotekuvan todellinen koko.
 - [x] Tunnista tuote- ja jakolinkit ja näytä kuva Discordissa isona esikatseluna.
 - [x] Varmista reaktio- ja mainintapolut, turvalliset uudelleenohjaukset ja kuvan puuttuminen.
+- [x] Säilytä jakokortti ja lue siitä yksiselitteinen hinta ja arvio. Tarkista julkisen tuotesivun nimi ja kuvaus, jos ne ovat saatavilla.
+- [x] Avaa hallintapaneelista näkyvä selain erillisellä paikallisella Temu-profiililla käsin kirjautumista ja tuotelinkin tarkistamista varten.
+- [x] Testaa kortin lukujen tulkinta, puuttuvien tietojen käsittely, paikallinen selainpainike ja evästeetön Discord-esikatselu kontrolloiduilla vastauksilla.
+- [ ] Tarkista esimerkkituotteen nimi ja kuvaus omalla Temu-tilillä sekä istunnon säilyminen sulkemalla ja avaamalla selain uudelleen.

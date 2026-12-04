@@ -910,15 +910,28 @@ class MessageHandlers:
         delete_original: bool = False,
         forward_channel_id: Optional[int] = None,
     ) -> None:
-        preview = await fetch_temu_preview(await self.get_session(), url)
+        include_details = should_include_content(message.author.id)
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), trust_env=False) as public_session:
+            preview = await fetch_temu_preview(public_session, url, include_details=include_details)
         if not (image := preview.get("image")):
             sender = Send(self._bot, self._task_queue, message)
             await sender.send("🛒 Temu: julkista tuotekuvaa ei löytynyt.", delete_after=REPLY_DELETE_AFTER)
             return
         sender = Send(self._bot, self._task_queue, message, delete_original, forward_channel_id=forward_channel_id)
-        title = preview.get("title") if should_include_content(message.author.id) else None
+        title = preview.get("title") if include_details else None
         embed = discord.Embed(title=(title or "Temu-tuote")[:256], url=url)
         embed.set_image(url=image)
+        if include_details:
+            if description := preview.get("description"):
+                embed.description = description[:750]
+            if card := preview.get("card_url"):
+                embed.set_author(name="Avaa Temun jakokortti", url=card)
+                if card != image:
+                    embed.set_thumbnail(url=card)
+                if price := preview.get("card_price"):
+                    embed.add_field(name="Hinta jakokortissa", value=price)
+                if rating := preview.get("card_rating"):
+                    embed.add_field(name="Arvio jakokortissa", value=rating)
         if await sender.send(f"🛒 Temu · <{url}>", embed=embed):
             await sender.delete_original()
 
